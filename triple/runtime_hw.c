@@ -140,7 +140,9 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
 }
 static bool tx_active(void *ctx){(void)ctx;return tx_on;}
 static void tx_stop(void *ctx){
- (void)ctx;if(!tx_on)return;
+ (void)ctx;
+ /* Always force PA off, even after a partial start or stale software state. */
+ AUDIO_AudioPathOff();
  BK4819_EnterTxMute();BK4819_SetupPowerAmplifier(0,0);
  BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);
  BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED,false);
