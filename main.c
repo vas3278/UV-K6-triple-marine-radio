@@ -107,20 +107,11 @@ void Main(void)
 
     SETTINGS_InitEEPROM();
 
-    #ifdef ENABLE_FEAT_F4HWN
-        gDW = gEeprom.DUAL_WATCH;
-        gCB = gEeprom.CROSS_BAND_RX_TX;
-    #endif
 
     SETTINGS_WriteBuildOptions();
     SETTINGS_LoadCalibration();
 
-    RADIO_ConfigureChannel(0, VFO_CONFIGURE_RELOAD);
-    RADIO_ConfigureChannel(1, VFO_CONFIGURE_RELOAD);
-
-    RADIO_SelectVfos();
-
-    RADIO_SetupRegisters(true);
+    /* The triple runtime owns RF tuning; no legacy VFO setup. */
 
     for (unsigned int i = 0; i < ARRAY_SIZE(gBatteryVoltages); i++)
         BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[i], &gBatteryCurrent);
