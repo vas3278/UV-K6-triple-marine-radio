@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install pinned compiler
         run: |
           set -eu
@@ -32,7 +32,7 @@ jobs:
           cp f4hwn.bin artifacts/firmware.bin
           cp f4hwn.packed.bin artifacts/UVK6_RX_ONLY.packed.bin
           (cd artifacts && sha256sum * > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: RX-only-baseline
