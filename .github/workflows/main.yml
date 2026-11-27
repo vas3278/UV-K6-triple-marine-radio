@@ -1,6 +1,8 @@
 name: Triple RX and RX-TX builds
 on:
   push:
+    branches: [main, 'test/**']
+  pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
