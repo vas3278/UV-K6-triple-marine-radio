@@ -26,8 +26,8 @@ jobs:
           set -euo pipefail
           arm-none-eabi-gcc --version
           make host-test 2>&1 | tee test.log
-          make clean ENABLE_TRIPLE_RX_ONLY=1 ENABLE_TRIPLE_BENCH_TX=1
-          make -j2 ENABLE_TRIPLE_RX_ONLY=1 ENABLE_TRIPLE_BENCH_TX=1 2>&1 | tee build.log
+          make clean
+          make -j2 2>&1 | tee build.log
           arm-none-eabi-size f4hwn | tee size.log
           mkdir -p artifacts
           cp f4hwn artifacts/firmware.elf
