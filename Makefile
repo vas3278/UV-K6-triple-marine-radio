@@ -149,9 +149,7 @@ OBJS += app/app.o
 OBJS += triple/triple.o
 OBJS += triple/integration.o
 OBJS += triple/runtime.o triple/tx_fsm.o
-ifeq ($(ENABLE_TRIPLE_RX_ONLY),1)
 OBJS += triple/runtime_hw.o triple/probe_hw.o
-endif
 OBJS += triple/display.o
 OBJS += triple/controls.o
 OBJS += triple/ptt.o
@@ -295,9 +293,7 @@ ifeq ($(ENABLE_OVERLAY),1)
 endif
 
 CFLAGS =
-ifeq ($(ENABLE_TRIPLE_RX_ONLY),1)
 CFLAGS += -DENABLE_TRIPLE_RX_ONLY
-endif
 ifeq ($(ENABLE_CLANG),0)
 	CFLAGS += -Oz -Wall -Werror -mcpu=cortex-m0 -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
 	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
