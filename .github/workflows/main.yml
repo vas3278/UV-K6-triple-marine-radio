@@ -1,0 +1,42 @@
+name: Triple RX-only baseline
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned compiler
+        run: |
+          set -eu
+          f=arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz
+          curl --fail --location --retry 3 -o "$f" "https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/$f"
+          echo "62a63b981fe391a9cbad7ef51b17e49aeaa3e7b0d029b36ca1e9c3b2a9b78823  $f" | sha256sum -c -
+          tar -xJf "$f" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/${f%.tar.xz}/bin" >> "$GITHUB_PATH"
+      - name: Test and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          arm-none-eabi-gcc --version
+          make host-test 2>&1 | tee test.log
+          make clean ENABLE_TRIPLE_RX_ONLY=1
+          make -j2 ENABLE_TRIPLE_RX_ONLY=1 2>&1 | tee build.log
+          mkdir -p artifacts
+          cp f4hwn artifacts/firmware.elf
+          cp f4hwn.map artifacts/firmware.map
+          cp f4hwn.bin artifacts/firmware.bin
+          cp f4hwn.packed.bin artifacts/UVK6_RX_ONLY.packed.bin
+          (cd artifacts && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RX-only-baseline
+          path: |
+            artifacts/
+            build.log
+            test.log
