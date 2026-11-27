@@ -1,3 +1,7 @@
+# Current Triple build policy
+
+Triple v0.3.0 RX-TX is the sole supported target. See [current build policy](docs/CURRENT_BUILD.md). The upstream README and older release notes below are historical reference, not current build instructions.
+
 # Stats
 
 ![Alt](https://repobeats.axiom.co/api/embed/947813147857755cef60a960d13734044b3b2c22.svg "Repobeats analytics image")
