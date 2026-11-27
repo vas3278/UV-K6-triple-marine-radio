@@ -117,5 +117,5 @@ void Main(void)
         BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[i], &gBatteryCurrent);
 
     BATTERY_GetReadings(false);
-    TRIPLE_RunRxOnly();
+    TRIPLE_Run();
 }
