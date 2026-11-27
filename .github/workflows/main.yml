@@ -1,4 +1,4 @@
-name: Triple RX-only baseline
+name: Triple RX and RX-TX builds
 on:
   push:
     branches: [main]
@@ -8,6 +8,16 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: RX-only
+            bench_tx: 0
+            firmware: UVK6_RX_ONLY
+          - variant: RX-TX
+            bench_tx: 1
+            firmware: UVK6_v0.3.0_RX_TX
     steps:
       - uses: actions/checkout@v5
       - name: Install pinned compiler
@@ -24,19 +34,21 @@ jobs:
           set -euo pipefail
           arm-none-eabi-gcc --version
           make host-test 2>&1 | tee test.log
-          make clean ENABLE_TRIPLE_RX_ONLY=1
-          make -j2 ENABLE_TRIPLE_RX_ONLY=1 2>&1 | tee build.log
+          make clean ENABLE_TRIPLE_RX_ONLY=1 ENABLE_TRIPLE_BENCH_TX=${{ matrix.bench_tx }}
+          make -j2 ENABLE_TRIPLE_RX_ONLY=1 ENABLE_TRIPLE_BENCH_TX=${{ matrix.bench_tx }} 2>&1 | tee build.log
+          arm-none-eabi-size f4hwn | tee size.log
           mkdir -p artifacts
           cp f4hwn artifacts/firmware.elf
           cp f4hwn.map artifacts/firmware.map
           cp f4hwn.bin artifacts/firmware.bin
-          cp f4hwn.packed.bin artifacts/UVK6_RX_ONLY.packed.bin
+          cp f4hwn.packed.bin artifacts/${{ matrix.firmware }}.packed.bin
           (cd artifacts && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: RX-only-baseline
+          name: ${{ matrix.variant }}-${{ github.sha }}
           path: |
             artifacts/
             build.log
             test.log
+            size.log
