@@ -537,7 +537,7 @@ INC += -I $(TOP)
 INC += -I $(TOP)/external/CMSIS_5/CMSIS/Core/Include/
 INC += -I $(TOP)/external/CMSIS_5/Device/ARM/ARMCM0/Include
 
-LIBS =
+LIBS = -lm
 
 DEPS = $(OBJS:.o=.d)
 
