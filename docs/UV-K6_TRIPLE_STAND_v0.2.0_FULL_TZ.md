@@ -1,3 +1,5 @@
+> **Current build policy:** [CURRENT_BUILD.md](CURRENT_BUILD.md) supersedes obsolete build-target requirements in this historical specification. All other requirements remain subject to verification.
+
 # Quansheng UV-K6 TRIPLE STAND v0.2.0 — полное техническое задание и инструкция разработчику
 
 **Цель:** v0.2.0 STAND --- единая прошивка двух радиостанций для кабельного стенда, три виртуальные радиостанции (ВРС), интеллектуальный RX, FM RX/TX, общие настройки, сохранение и измерения. Документ заменяет прежнюю концепцию в части изменённых требований. Не считать его свидетельством готовности прошивки.
@@ -22,12 +24,12 @@ mkdir -p uvk6-stand-work
 cd uvk6-stand-work
 make clean
 set -o pipefail
-make ENABLE_TRIPLE_RX_ONLY=1 VERSION_STRING_2=v0.2.0 2>&1 | tee baseline-build.log
+make 2>&1 | tee baseline-build.log
 arm-none-eabi-size f4hwn
 sha256sum f4hwn.packed.bin
 ```
 
-Команду контрольной сборки сверить с фактическим Makefile выбранной базы. Целевой новый флаг сборки (предлагаемое имя `ENABLE_TRIPLE_STAND`) необходимо сначала реализовать; он не существует как подтверждённая функция. Не выключать RX_ONLY без реализации нового входа: иначе можно получить штатный цикл вместо трёх ВРС. Сохранить отдельную RX-only цель. Для каждого этапа чистая сборка, журнал, нативные тесты, карта памяти, версия, хеш, список изменений. FLASH ≤61440, RAM ≤16384 с учётом стека и запаса. Не выдавать ELF или raw BIN за packed BIN. Не прошивать неподтверждённую аппаратную ревизию; проверить загрузчик, сделать резервную копию EEPROM и иметь путь восстановления.
+The sole supported build target is Triple RX-TX. Preserve clean builds, logs, host tests, memory map, version, hash, and change list. FLASH <= 61440; RAM <= 16384 including stack and reserve. Verify hardware revision, bootloader, EEPROM backup and recovery before flashing.
 
 ## 3. Архитектура и каналы
 
@@ -244,9 +246,8 @@ stateDiagram-v2
 ## 15. Итоговый комплект и исполнительская дисциплина
 
 ```text
-UVK6_v0.2.0_STAND/
-  firmware/UVK6_v0.2.0_STAND_RX_TX.packed.bin
-  firmware/UVK6_v0.2.0_RX_ONLY.packed.bin
+UVK6_v0.3.0_STAND/
+  firmware/UVK6_v0.3.0_RX_TX.packed.bin
   firmware/firmware.bin
   firmware/firmware.elf
   firmware/firmware.map
