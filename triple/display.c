@@ -48,14 +48,17 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    if((v->tx==(int)j&&v->menu_blink)||v->rx==(int)j)for(unsigned yy=y;yy<y+17;yy++)for(unsigned x=0;x<19;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
    for(unsigned x=0;x<19;x++)pixel(b,x,y+17);
   }
-  text(b,22,10,r->mode==TR_DIRECT?"pv":r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABI",2);
-  text(b,103,10,v->tx==(int)i?"TX":v->rx==(int)i?"RX":r->enabled?"WAIT":"OFF",1);
+  const char *mode=r->mode==TR_DIRECT?"pv":r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABI";
+  text(b,22,12,mode,2);
+  if(v->tx==(int)i)text(b,103,10,"TX",1);
+  else if(v->rx==(int)i)text(b,103,10,"RX",1);
+  else if(!r->enabled)text(b,103,10,"OFF",1);
   digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
-  if(r->mode==TR_DIRECT){text(b,21,26,num,3);}
-  else {char ch[6];unsigned w=r->channel>999?4:r->channel>99?3:2;digits(ch,r->channel,w);unsigned sc=w>3?4:5;text(b,20+(108-w*4*sc)/2,17,ch,sc);text(b,38,42,num,2);}
+  if(r->mode==TR_DIRECT){text(b,21,30,num,3);}
+  else {char ch[6];unsigned w=r->channel>999?4:r->channel>99?3:2;digits(ch,r->channel,w);unsigned sc=w>2?3:4;text(b,48,9,ch,sc);text(b,21,32,num,3);}
   text(b,22,53,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",2);
-  char sql[]="S0";sql[1]='0'+r->sql_level;text(b,50,53,sql,2);
-  text(b,70,53,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",2);
+  char sql[]="S0";sql[1]='0'+r->sql_level;text(b,53,53,sql,2);
+  text(b,75,53,v->syl?"SYL":"AUTO",2);
   if(v->rx==(int)i&&r->signal)for(unsigned k=0;k<5;k++)if(r->strength>k*20u)for(unsigned y=0;y<2+k;y++)for(unsigned x=0;x<2;x++)pixel(b,112+k*3+x,62-y);
   return;
  }
