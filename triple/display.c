@@ -49,17 +49,15 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    for(unsigned x=0;x<19;x++)pixel(b,x,y+17);
   }
   const char *mode=r->mode==TR_DIRECT?"pv":r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABI";
-  text(b,22,12,mode,2);
-  if(v->tx==(int)i)text(b,103,10,"TX",1);
-  else if(v->rx==(int)i)text(b,103,10,"RX",1);
-  else if(!r->enabled)text(b,103,10,"OFF",1);
   digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
-  if(r->mode==TR_DIRECT){text(b,21,30,num,3);}
-  else {char ch[6];unsigned w=r->channel>999?4:r->channel>99?3:2;digits(ch,r->channel,w);unsigned sc=w>2?3:4;text(b,48,9,ch,sc);text(b,21,32,num,3);}
+  char heading[12];strcpy(heading,mode);
+  if(r->mode!=TR_DIRECT){unsigned w=r->channel>999?4:r->channel>99?3:2;unsigned l=strlen(heading);heading[l++]=' ';digits(heading+l,r->channel,w);}
+  unsigned len=strlen(heading),sc=len<=6?4:3;
+  text(b,20+(108-len*4*sc)/2,9,heading,sc);
+  text(b,20,32,num,3);
   text(b,22,53,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",2);
   char sql[]="S0";sql[1]='0'+r->sql_level;text(b,53,53,sql,2);
   text(b,75,53,v->syl?"SYL":"AUTO",2);
-  if(v->rx==(int)i&&r->signal)for(unsigned k=0;k<5;k++)if(r->strength>k*20u)for(unsigned y=0;y<2+k;y++)for(unsigned x=0;x<2;x++)pixel(b,112+k*3+x,62-y);
   return;
  }
  if(v->menu){
