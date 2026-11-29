@@ -27,6 +27,9 @@
 volatile TrTiming tr_diag_tune,tr_diag_read,tr_diag_gap,tr_diag_tick,tr_diag_lcd,tr_diag_cycle;
 volatile uint32_t tr_diag_late,tr_diag_missed;
 static uint32_t last_sample,last_a;
+static uint32_t visit_start[3],visit_period[3],visit_dwell[3],visit_max[3],visit_count[3],loop_last,loop_max,uart_skipped;
+static uint32_t tune_us,read_us,lcd_us,tick_us,uart_us,render_us,adc_us,key_us;
+static bool visit_valid[3];
 static bool have_sample,have_a;
 static TrRuntime runtime;
 static TrProbeHw hw;
@@ -115,7 +118,7 @@ static void configure_rx(TrMod mod){
  active_mod=mod;rx_config_valid=true;
 }
 #ifdef ENABLE_UART
-static uint32_t frame[29],frame_seq,frame_last;
+static uint32_t frame[65],frame_seq,frame_last;
 static unsigned frame_pos=sizeof frame;
 static uint8_t applied_baud=255;
 static void diag_config(void){
@@ -133,7 +136,7 @@ static void diag_poll(uint32_t ms){
   frame_last=ms;TrScheduler *r=&runtime.rx;unsigned i=r->trace_slot;
   if(i>=3)i=0;
   TrProbeSample p=r->diag_raw[i];
-  frame[0]=0x33524454u;frame[1]=++frame_seq;frame[2]=ms;
+  frame[0]=0x34524454u;frame[1]=++frame_seq;frame[2]=ms;
   frame[3]=r->hz[i];frame[4]=p.rssi|((uint32_t)p.voice<<16);
   frame[5]=p.noise|((uint32_t)p.glitch<<8)|((uint32_t)r->phase<<16)|((uint32_t)(r->slot+1)<<24);
   frame[6]=i|((uint32_t)gTriple.slot[i].sql<<8)|((uint32_t)gTriple.syl<<16)|((uint32_t)runtime.q[i].open<<17);
@@ -143,9 +146,18 @@ static void diag_poll(uint32_t ms){
   memcpy(&frame[14],&r->trace_features,7*sizeof(float));memcpy(&frame[21],r->trace_bg,3*sizeof(float));memcpy(&frame[24],&r->trace_acc,sizeof(float));
   frame[25]=r->trace_af_last|((uint32_t)r->trace_af_lo<<8)|((uint32_t)r->trace_af_hi<<16);
   frame[26]=r->trace_af_total;frame[27]=r->trace_af_samples;frame[28]=r->trace_seq;
+  for(unsigned j=0;j<3;j++){frame[29+j]=visit_period[j];frame[32+j]=visit_dwell[j];frame[35+j]=visit_max[j];frame[38+j]=visit_count[j];}
+  frame[41]=loop_last;frame[42]=loop_max;frame[43]=tune_us;frame[44]=read_us;frame[45]=lcd_us;frame[46]=tick_us;frame[47]=uart_us;frame[48]=render_us;frame[49]=adc_us;frame[50]=key_us;
+  frame[51]=tr_diag_gap.min;frame[52]=tr_diag_gap.max;frame[53]=tr_diag_read.max;frame[54]=tr_diag_tune.max;frame[55]=tr_diag_tick.max;frame[56]=tr_diag_lcd.max;frame[57]=uart_skipped;
+  frame[58]=r->tone_match|((uint32_t)r->tone_wait<<1)|((uint32_t)r->tone_type[i]<<8)|((uint32_t)r->tone_code[i]<<16);
+  frame[59]=r->tone_wait?probe.clock_us(probe.ctx)-r->tone_since:0;
+  frame[60]=r->window.count;frame[61]=r->slot>=0?probe.clock_us(probe.ctx)-r->since:0;
+  frame[62]=tr_diag_cycle.max;frame[63]=tr_diag_gap.count;
+  frame[64]=~tr_user_crc_add(~0u,(const uint8_t*)frame,64*4);
   frame_pos=0;
  }
- if(frame_pos<sizeof frame && !(UART1->IF & UART_IF_TXFIFO_FULL_MASK))UART1->TDR=((const uint8_t*)frame)[frame_pos++];
+ if(frame_pos<sizeof frame&&ms-frame_last>=50u){uart_skipped+=(ms-frame_last)/50u;frame_last=ms;}
+ for(unsigned j=0;j<4&&frame_pos<sizeof frame&&!(UART1->IF & UART_IF_TXFIFO_FULL_MASK);j++)UART1->TDR=((const uint8_t*)frame)[frame_pos++];
 }
 #endif
 static bool tune(void *ctx,uint32_t hz,TrMod mod){
@@ -160,10 +172,10 @@ static bool tune(void *ctx,uint32_t hz,TrMod mod){
  else if(type>=2&&type<=3&&code<104){BK4819_SetCDCSSCodeWord(DCS_GetGolayCodeWord((DCS_CodeType_t)type,code));BK4819_WriteRegister(BK4819_REG_3F,BK4819_REG_3F_CDCSS_FOUND|BK4819_REG_3F_CDCSS_LOST);}
  BK4819_WriteRegister(BK4819_REG_02,0);
  if(!ok)rx_config_valid=false;
- tr_timing_add(&tr_diag_tune,probe.clock_us(probe.ctx)-t);
+ if(gTriple.telemetry){tune_us=probe.clock_us(probe.ctx)-t;tr_timing_add(&tr_diag_tune,tune_us);}
  have_sample=false;return ok;
 }
-static bool sample(void *ctx,TrProbeSample *p){(void)ctx;uint32_t t=probe.clock_us(probe.ctx);if(have_sample){uint32_t gap=t-last_sample;tr_timing_add(&tr_diag_gap,gap);if(gap>1000u)tr_diag_late++;if(gap>=2000u)tr_diag_missed+=gap/1000u-1u;}last_sample=t;have_sample=true;bool ok=probe.read(probe.ctx,p);
+static bool sample(void *ctx,TrProbeSample *p){(void)ctx;uint32_t t=probe.clock_us(probe.ctx);if(gTriple.telemetry&&have_sample){uint32_t gap=t-last_sample;tr_timing_add(&tr_diag_gap,gap);if(gap>1000u)tr_diag_late++;if(gap>=2000u)tr_diag_missed+=gap/1000u-1u;}last_sample=t;have_sample=true;bool ok=probe.read(probe.ctx,p);
  if(ok && runtime.rx.slot>=0 && runtime.rx.slot<3){
   unsigned type=runtime.rx.tone_type[runtime.rx.slot];
   if(type&&(BK4819_ReadRegister(BK4819_REG_0C)&1u)){
@@ -176,7 +188,7 @@ static bool sample(void *ctx,TrProbeSample *p){(void)ctx;uint32_t t=probe.clock_
   runtime.rx.af_current=af;runtime.rx.af_available=true;
 
  }
- tr_timing_add(&tr_diag_read,probe.clock_us(probe.ctx)-t);return ok;}
+ if(gTriple.telemetry){read_us=probe.clock_us(probe.ctx)-t;tr_timing_add(&tr_diag_read,read_us);}return ok;}
 /* Experimental absolute RSSI threshold, not calibrated. */
 static bool carrier(void *ctx,const TrProbeSample *p,uint8_t *strength){(void)ctx;unsigned r=p->rssi;*strength=r>300?100:r<100?0:(r-100)/2;return r>=100;}
 /* One hardware transmitter, independent of the selected display slot. */
@@ -239,17 +251,25 @@ _Noreturn void TRIPLE_Run(void){
  const TrTxIO tx_io={&gTriple,tx_start,tx_active,tx_stop};
  uint32_t battery_ms=0;unsigned battery_index=0;
  const TrRxIO io={mute,tune,sample,0,carrier};uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool light_manual=false;uint32_t light_since=0,light_manual_since=0;unsigned page=8;
- for(;;){uint32_t us=probe.clock_us(probe.ctx);uint32_t delta=us-last;last=us;ms+=delta/1000;rem+=delta%1000;ms+=rem/1000;rem%=1000;
- if(us-keys>=5000u){keys=us;TrKey k=keymap(KEYBOARD_PollTriple(&raw));if(k!=candidate){candidate=k;key_since=ms;}else if(ms-key_since>=20u)key=candidate;}
+ for(;;){uint32_t us=probe.clock_us(probe.ctx);uint32_t delta=us-last;last=us;if(gTriple.telemetry){loop_last=delta;if(delta>loop_max)loop_max=delta;}ms+=delta/1000;rem+=delta%1000;ms+=rem/1000;rem%=1000;
+ if(us-keys>=5000u){keys=us;uint32_t kt=probe.clock_us(probe.ctx);TrKey k=keymap(KEYBOARD_PollTriple(&raw));if(k!=candidate){candidate=k;key_since=ms;}else if(ms-key_since>=20u)key=candidate;if(gTriple.telemetry)key_us=probe.clock_us(probe.ctx)-kt;}
  int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;uint32_t t=probe.clock_us(probe.ctx);
- if(ms-battery_ms>=125u){battery_ms=ms;BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);}
+ if(ms-battery_ms>=125u){battery_ms=ms;uint32_t at=probe.clock_us(probe.ctx);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);if(gTriple.telemetry)adc_us=probe.clock_us(probe.ctx)-at;}
  TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&io,&tx_io,t,ms,key,raw,tx_inhibit());
  if(ev==EV_SAVE){mute(0,true);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);runtime.notice=(user_save()&&store_save())?1:2;runtime.notice_since=ms;}
- tr_timing_add(&tr_diag_tick,probe.clock_us(probe.ctx)-t);
+ if(gTriple.telemetry){
+ tick_us=probe.clock_us(probe.ctx)-t;tr_timing_add(&tr_diag_tick,tick_us);
+ int ns=runtime.rx.slot;uint32_t nt=probe.clock_us(probe.ctx);
+ if(oldslot>=0&&oldslot!=ns&&visit_valid[oldslot])visit_dwell[oldslot]=nt-visit_start[oldslot];
+ if(ns>=0&&runtime.rx.phase==TR_SETTLE&&(oldslot!=ns||oldphase!=TR_SETTLE)){
+ if(visit_valid[ns]){visit_period[ns]=nt-visit_start[ns];if(visit_period[ns]>visit_max[ns])visit_max[ns]=visit_period[ns];}
+ visit_start[ns]=nt;visit_valid[ns]=true;visit_count[ns]++;
+ }
+ }else memset(visit_valid,0,sizeof visit_valid);
 #ifdef ENABLE_UART
- if(gTriple.telemetry){diag_config();diag_poll(ms);}else{frame_pos=sizeof frame;}
+ if(gTriple.telemetry){uint32_t ut=probe.clock_us(probe.ctx);diag_config();diag_poll(ms);uart_us=probe.clock_us(probe.ctx)-ut;}else{frame_pos=sizeof frame;}
 #endif
- if(runtime.rx.phase==TR_SETTLE && (oldslot!=runtime.rx.slot||oldphase!=TR_SETTLE) && runtime.rx.slot==0){if(have_a)tr_timing_add(&tr_diag_cycle,t-last_a);last_a=t;have_a=true;}
+ if(gTriple.telemetry&&runtime.rx.phase==TR_SETTLE && (oldslot!=runtime.rx.slot||oldphase!=TR_SETTLE) && runtime.rx.slot==0){if(have_a)tr_timing_add(&tr_diag_cycle,t-last_a);last_a=t;have_a=true;}
  if(runtime.rx.phase==TR_IDLE||runtime.rx.phase==TR_MONITOR)have_sample=false;
  /* Independent backlight timers, wrapping monotonic milliseconds. */
  if(key!=KNONE || raw!=0u)light_since=ms;
@@ -260,8 +280,8 @@ _Noreturn void TRIPLE_Run(void){
  gBacklightCountdown_500ms=0;
  if(BACKLIGHT_GetBrightness()!=target)BACKLIGHT_SetBrightness(target);
  if(runtime.rx.phase==TR_IDLE || runtime.rx.phase==TR_ZERO || runtime.rx.phase==TR_MONITOR || (runtime.rx.phase==TR_ACTIVE && (uint32_t)(t-runtime.rx.window.start)<500u) || (runtime.rx.phase==TR_SETTLE && us-runtime.rx.since<2000u)){
- if(page==8 && ms-draw>=100u){draw=ms;TrDisplayView v;tr_runtime_view(&runtime,&gTriple,ms,gBatteryDisplayLevel,&v);tr_display_split(gStatusLine,gFrameBuffer,&v);page=0;}
- if(page<8){uint32_t lcd_start=probe.clock_us(probe.ctx);if(page==0)ST7565_BlitStatusLine();else ST7565_BlitLine(page-1);page++;tr_timing_add(&tr_diag_lcd,probe.clock_us(probe.ctx)-lcd_start); }
+ if(page==8 && ms-draw>=100u){draw=ms;uint32_t rt=probe.clock_us(probe.ctx);TrDisplayView v;tr_runtime_view(&runtime,&gTriple,ms,gBatteryDisplayLevel,&v);tr_display_split(gStatusLine,gFrameBuffer,&v);page=0;if(gTriple.telemetry)render_us=probe.clock_us(probe.ctx)-rt;}
+ if(page<8){uint32_t lcd_start=probe.clock_us(probe.ctx);if(page==0)ST7565_BlitStatusLine();else ST7565_BlitLine(page-1);page++;if(gTriple.telemetry){lcd_us=probe.clock_us(probe.ctx)-lcd_start;tr_timing_add(&tr_diag_lcd,lcd_us);} }
  }
  }
 }
