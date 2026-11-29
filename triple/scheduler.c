@@ -27,8 +27,14 @@ static bool model_open(TrScheduler *r,unsigned i,unsigned level,bool syl,uint32_
  r->model_time[i]=us;
  float features[15];tr_slow7_features(&r->slow[i],f,noise,bg->k,dt,features);
  bool fast=tr_fast_model(f,level);
- bool slow=tr_slow_model(&r->slow[i].decision,&model,features,f,level,fast,expf(-dt/.15f));
- r->trace_flags|=(fast?8:0)|(slow?16:0);r->trace_acc=r->slow[i].decision.accumulator;
+ /* Experimental raw-unit carrier evidence; legacy model remains available in AUTO. */
+ bool legacy=tr_slow_model(&r->slow[i].decision,&model,features,f,level,fast,expf(-dt/.15f));
+ float score=.4f*f.r/8.f+.4f*f.n/1.f+.2f*(70.f-f.g)/15.f;
+ float e=fmaxf(0.f,r->exp_acc[i]*expf(-dt/.6f)+fminf(score,8.f)-1.2f);
+ r->exp_acc[i]=fminf(e,30.f);
+ bool slow=syl?(e>=1.5f+.5f*level):legacy;
+ if(syl && e<.5f && f.r<5.f && fabsf(f.n)<1.f){bg->r+=.025f*f.r;bg->n+=.025f*(noise-bg->n);}
+ r->trace_flags|=(fast?8:0)|(slow?16:0);r->trace_acc=syl?r->exp_acc[i]:r->slow[i].decision.accumulator;
  return fast||(syl&&slow);
 }
 void tr_sched_init(TrScheduler *r){memset(r,0,sizeof *r);r->slot=-1;}
@@ -38,7 +44,7 @@ static void clear_history(TrScheduler *r,TrSquelch q[3],bool keep_env){
   tr_detector_reset(&r->detector[i],r->hz[i]);
   if(keep_env)r->detector[i].env=env;
   else r->background[i].valid=false;
-  tr_slow7_reset(&r->slow[i]);
+  tr_slow7_reset(&r->slow[i]);r->exp_acc[i]=0;
   q[i].signal=false;q[i].strength=0;q[i].pending=false;
   if(!keep_env)q[i].floor_valid=false;
   r->diag_seq[i]=0;
@@ -57,7 +63,7 @@ void tr_sched_tick(TrScheduler *r,TrState *s,TrSquelch q[3],const TrRxIO *io,uin
  }
  for(unsigned i=0;i<3;i++){
   TrSlot *v=&s->slot[i];unsigned m=v->mode;TrProfile *p=&v->profile[m];unsigned ch=m<3?v->channel[m]:0;
-  if(r->hz[i]!=p->rx_hz||r->mode[i]!=m||r->channel[i]!=ch||r->mod[i]!=tr_mod(v)){if(r->slot==(int)i)stop(r,q,io,ms);tr_sq_reset(&q[i]);tr_detector_reset(&r->detector[i],p->rx_hz);r->background[i].valid=false;tr_slow7_reset(&r->slow[i]);r->diag_seq[i]=0;r->hz[i]=p->rx_hz;r->mode[i]=m;r->channel[i]=ch;r->mod[i]=tr_mod(v);}
+  if(r->hz[i]!=p->rx_hz||r->mode[i]!=m||r->channel[i]!=ch||r->mod[i]!=tr_mod(v)){if(r->slot==(int)i)stop(r,q,io,ms);tr_sq_reset(&q[i]);tr_detector_reset(&r->detector[i],p->rx_hz);r->background[i].valid=false;tr_slow7_reset(&r->slow[i]);r->exp_acc[i]=0;r->diag_seq[i]=0;r->hz[i]=p->rx_hz;r->mode[i]=m;r->channel[i]=ch;r->mod[i]=tr_mod(v);}
   if(!v->rx_enabled){if(r->slot==(int)i&&monitor!=(int)i)stop(r,q,io,ms);tr_sq_disable(&q[i],ms);}tr_sq_expire(&q[i],ms);
  }
  if(tx_request||s->tx_owner>=0){r->history_dirty=true;if(r->slot>=0)stop(r,q,io,ms);return;}
