@@ -22,7 +22,7 @@ static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
  if(s->tx_owner>=0){c->edit=0;return EV_NONE;}
  if(k==KF&&longpress){c->f_pending=false;c->locked=!c->locked;return EV_NONE;}
  if(c->locked)return EV_NONE;
- if(c->channel_open){TrChannelEditor *e=&c->channel_editor;if(k==KUP||k==KDOWN)tr_ce_arrow(e,k==KUP?1:-1);else if(!longpress){if(k<=K9)tr_ce_digit(e,k);else if(k==KM)tr_ce_m(e);else if(k==KEXIT){if(e->stage)tr_ce_exit(e);else c->channel_open=false;}}return EV_NONE;}
+ if(c->channel_open){TrChannelEditor *e=&c->channel_editor;if(k==KUP||k==KDOWN)tr_ce_arrow(e,k==KUP?1:-1);else if(!longpress){if(k<=K9)tr_ce_digit(e,k);else if(k==KM){if(e->item==7&&e->stage&&e->value){unsigned index=e->creating?s->user_count:s->slot[s->selected].user_index;if(!tr_user_save(s,index,&e->draft))return EV_ERROR;c->channel_open=false;c->menu=0;return EV_NONE;}tr_ce_m(e);}else if(k==KEXIT){if(e->stage)tr_ce_exit(e);else c->channel_open=false;}}return EV_NONE;}
  if(c->menu==9&&k==KM&&!longpress){TrSlot *v=&s->slot[s->selected];tr_ce_begin(&c->channel_editor,v->profile[v->mode].rx_hz,tr_mod(v));c->channel_open=true;return EV_NONE;}
  if(c->menu){
   static const uint32_t steps[]={2500,5000,6250,10000,12500,25000,50000,100000};
@@ -59,11 +59,11 @@ static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
   return EV_NONE;
  }
  TrSlot *v=&s->slot[s->selected];
- if(c->edit){if(longpress)return EV_NONE; if(k<=K9){if(c->n<(c->edit==2?8:4)){c->digits=c->digits*10+(unsigned)k;c->n++;}return EV_NONE;} if(k==KEXIT){c->edit=0;return EV_NONE;} if(k==KM){if(c->edit==1){if(!c->n)return EV_ERROR;if(s->plans[v->mode].count&&!tr_channel_select(s,c->digits))return EV_ERROR;c->edit=0;return EV_CHANNEL;} if(!commit_frequency(c,s))return EV_ERROR;}return EV_NONE;}
+ if(c->edit){if(longpress)return EV_NONE; if(k<=K9){if(c->n<(c->edit==2?8:4)){c->digits=c->digits*10+(unsigned)k;c->n++;}return EV_NONE;} if(k==KEXIT){c->edit=0;return EV_NONE;} if(k==KM){if(c->edit==1){if(!c->n)return EV_ERROR;if(v->mode<TR_DIRECT&&s->plans[v->mode].count&&!tr_channel_select(s,c->digits))return EV_ERROR;c->edit=0;return EV_CHANNEL;} if(!commit_frequency(c,s))return EV_ERROR;}return EV_NONE;}
  if(k>=K1&&k<=K3){tr_select(s,k-K1);return EV_NONE;}
  switch(k){case K4:if(!longpress)tr_cycle_mod(s);break;case K5:if(longpress){c->edit=2;c->digits=0;c->n=0;}else tr_mode_short(s);break;
- case KM:if(!longpress){c->menu=1;c->submenu=0;c->menu_edit=false;return EV_MENU;}if(v->mode==TR_DIRECT){tr_ce_begin(&c->channel_editor,v->profile[TR_DIRECT].rx_hz,tr_mod(v));c->channel_open=true;return EV_NONE;}c->edit=1;c->digits=0;c->n=0;break;
- case KUP:if(v->mode==TR_DIRECT||s->plans[v->mode].count)return tr_tune(s,1)?EV_NONE:EV_ERROR;return EV_TUNE_UP;case KDOWN:if(v->mode==TR_DIRECT||s->plans[v->mode].count)return tr_tune(s,-1)?EV_NONE:EV_ERROR;return EV_TUNE_DOWN;
+ case KM:if(!longpress){c->menu=1;c->submenu=0;c->menu_edit=false;return EV_MENU;}if(v->mode==TR_MEMORY){tr_ce_begin(&c->channel_editor,v->user.rx_hz,v->user.mod);c->channel_editor.draft=v->user;c->channel_editor.creating=false;c->channel_open=true;return EV_NONE;}if(v->mode==TR_DIRECT){tr_ce_begin(&c->channel_editor,v->profile[TR_DIRECT].rx_hz,tr_mod(v));c->channel_open=true;return EV_NONE;}c->edit=1;c->digits=0;c->n=0;break;
+ case KUP:if(v->mode>=TR_DIRECT||s->plans[v->mode].count)return tr_tune(s,1)?EV_NONE:EV_ERROR;return EV_TUNE_UP;case KDOWN:if(v->mode>=TR_DIRECT||s->plans[v->mode].count)return tr_tune(s,-1)?EV_NONE:EV_ERROR;return EV_TUNE_DOWN;
  case K7:if(v->sql)v->sql--;break;case K9:if(v->sql<9)v->sql++;break;
  case K8:if(!longpress)s->syl=!s->syl;break;
  case K6:if(!longpress){s->power=(s->power+1)%3;return EV_POWER;}break;
