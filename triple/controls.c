@@ -20,25 +20,44 @@ int tr_controls_ptt_down(TrControls *c,TrState *s,unsigned slot){
 static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
  if(s->tx_owner>=0){c->edit=0;return EV_NONE;}
  if(c->locked){if(k==KF&&longpress)c->locked=false;return EV_NONE;}
- if(c->menu==8){if(k==KEXIT||k==KM){if(!longpress)c->menu=0;}else if(k>=K1&&k<=K8&&!longpress)c->norm_item=k-K1;else if(k==KUP||k==KDOWN){unsigned j=c->norm_item/2;int d=k==KUP?1:-1;if(c->norm_item%2){int n=s->norm_offset[j]+d;if(n>=-9999&&n<=9999)s->norm_offset[j]=n;}else{int n=s->norm_gain[j]+d;if(n>=1&&n<=9999)s->norm_gain[j]=n;}}return EV_NONE;}
- if(c->menu){if(k==K8&&!longpress){c->menu=8;c->submenu=0;return EV_NONE;}
+ if(c->menu){
   static const uint32_t steps[]={2500,5000,6250,10000,12500,25000,50000,100000};
-  if(k==KEXIT||k==KM){if(!longpress){if(c->submenu)c->submenu=0;else if(k==KM&&(c->menu==4||c->menu==5))c->submenu=1;else c->menu=0;}return EV_NONE;}
-  if(k>=K1&&k<=K7){if(!longpress){if(c->submenu){if(k<=K4)c->submenu=k-K1+1;}else c->menu=k-K1+1;}return EV_NONE;}
-  if(k==KUP||k==KDOWN){int d=k==KUP?1:-1;
-   if(c->submenu){bool syl=c->menu==5;unsigned i=c->submenu;uint16_t *p=i==1?(syl?&s->syl_settle_ms:&s->settle_ms):i==2?(syl?&s->syl_window_ms:&s->window_ms):i==3?(syl?&s->syl_hang_ms:&s->auto_hang_ms):(syl?&s->syl_zero_s:&s->auto_zero_s);int step=i==3?25:i==2?5:1;int lo=i==4?0:i==3?50:i==2?10:5,hi=i==4?60:i==3?1500:i==2?100:20;int n=*p+d*step;if(n>=lo&&n<=hi)*p=n;}
-   else if(c->menu==1){int n=(int)s->sql_level+d;if(n>=0&&n<=9)s->sql_level=(uint8_t)n;}
-   else if(c->menu==2)s->syl=!s->syl;
-   else if(c->menu==3){unsigned i=0;while(i<7&&steps[i]!=s->slot[0].step_hz)i++;tr_set_step(s,steps[(i+8+d)%8]);}
-   else if(c->menu==6){int n=(int)s->tot_s+d*15;if(n>=15&&n<=180)s->tot_s=(uint16_t)n;}
-   else if(c->menu==7){int n=(int)s->default_power+d;if(n>=TR_LOW&&n<=TR_HIGH)s->power=s->default_power=(TrPower)n;}
-  }return EV_NONE;
+  bool timing=c->menu==4||c->menu==5, syl=c->menu==5;
+  uint16_t *p=0; unsigned j=c->norm_item/2;
+  int32_t value=0,lo=0,hi=0,step=1;
+  if(timing && c->submenu){unsigned i=c->submenu;p=i==1?(syl?&s->syl_settle_ms:&s->settle_ms):i==2?(syl?&s->syl_window_ms:&s->window_ms):i==3?(syl?&s->syl_hang_ms:&s->auto_hang_ms):(syl?&s->syl_zero_s:&s->auto_zero_s);value=*p;step=i==3?25:i==2?5:1;lo=i==4?0:i==3?50:i==2?10:5;hi=i==4?60:i==3?1500:i==2?100:20;}
+  else if(c->menu==8 && c->submenu){value=c->norm_item%2?s->norm_offset[j]:s->norm_gain[j];lo=c->norm_item%2?-9999:1;hi=9999;}
+  else if(c->menu==1){value=s->sql_level;hi=9;}
+  else if(c->menu==2){value=s->syl;hi=1;}
+  else if(c->menu==3){while(value<7&&steps[value]!=s->slot[0].step_hz)value++;hi=7;}
+  else if(c->menu==6){value=s->tot_s;lo=15;hi=180;step=15;}
+  else if(c->menu==7){value=s->default_power;hi=2;}
+  if(k==KEXIT&&!longpress){if(c->menu_edit)c->menu_edit=false;else if(c->submenu)c->submenu=0;else c->menu=0;return EV_NONE;}
+  if(k==KM&&!longpress){
+   if(!c->submenu && (timing||c->menu==8)){c->submenu=1;c->norm_item=0;return EV_NONE;}
+   if(!c->menu_edit){c->menu_value=value;c->menu_edit=true;return EV_NONE;}
+   value=c->menu_value;
+   if(p)*p=(uint16_t)value;
+   else if(c->menu==8){if(c->norm_item%2)s->norm_offset[j]=value;else s->norm_gain[j]=value;}
+   else if(c->menu==1)s->sql_level=value;
+   else if(c->menu==2)s->syl=value;
+   else if(c->menu==3)tr_set_step(s,steps[value]);
+   else if(c->menu==6)s->tot_s=value;
+   else if(c->menu==7)s->power=s->default_power=(TrPower)value;
+   c->menu_edit=false;return EV_NONE;
+  }
+  if(k==KUP||k==KDOWN){int d=k==KUP?-1:1;
+   if(c->menu_edit){int32_t n=c->menu_value-d*step;if(n>=lo&&n<=hi)c->menu_value=n;}
+   else if(c->submenu){if(c->menu==8){c->norm_item=(c->norm_item+8+d)%8;c->submenu=c->norm_item+1;}else c->submenu=(c->submenu+3+d)%4+1;}
+   else c->menu=(c->menu+7+d)%8+1;
+  }
+  return EV_NONE;
  }
  TrSlot *v=&s->slot[s->selected];
  if(c->edit){if(longpress)return EV_NONE; if(k<=K9){if(c->n<(c->edit==2?8:4)){c->digits=c->digits*10+(unsigned)k;c->n++;}return EV_NONE;} if(k==KEXIT){c->edit=0;return EV_NONE;} if(k==KM){if(c->edit==1){if(!c->n)return EV_ERROR;if(s->plans[v->mode].count&&!tr_channel_select(s,c->digits))return EV_ERROR;c->edit=0;return EV_CHANNEL;} if(!commit_frequency(c,s))return EV_ERROR;}return EV_NONE;}
  if(k>=K1&&k<=K3){tr_select(s,k-K1);return EV_NONE;}
  switch(k){case K4:if(!longpress)tr_cycle_mod(s);break;case K5:if(longpress){c->edit=2;c->digits=0;c->n=0;}else tr_mode_short(s);break;
- case KM:if(longpress){c->menu=1;return EV_MENU;}c->edit=v->mode==TR_DIRECT?2:1;c->digits=0;c->n=0;break;
+ case KM:if(!longpress){c->menu=1;c->submenu=0;c->menu_edit=false;return EV_MENU;}c->edit=v->mode==TR_DIRECT?2:1;c->digits=0;c->n=0;break;
  case KUP:if(v->mode==TR_DIRECT||s->plans[v->mode].count)return tr_tune(s,1)?EV_NONE:EV_ERROR;return EV_TUNE_UP;case KDOWN:if(v->mode==TR_DIRECT||s->plans[v->mode].count)return tr_tune(s,-1)?EV_NONE:EV_ERROR;return EV_TUNE_DOWN;
  case K7:if(v->sql)v->sql--;break;case K9:if(v->sql<9)v->sql++;break;
  case K8:if(!longpress)s->syl=!s->syl;break;
