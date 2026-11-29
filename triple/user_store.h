@@ -1,15 +1,15 @@
 #ifndef TR_USER_STORE_H
 #define TR_USER_STORE_H
 #include "rx_store.h"
-/* Two 1568-byte banks in legacy channel records, below 0x0C80.
+/* Two 1568-byte banks: legacy channel records and channel names.
  * Incompatible with stock channel storage; back up EEPROM before use. */
 #define TR_USER_BANK_A 0x0080u
-#define TR_USER_BANK_B 0x06A0u
+#define TR_USER_BANK_B 0x0F50u
 #define TR_USER_RECORD 24u
 #define TR_USER_HEADER 32u
 #define TR_USER_BANK_SIZE (TR_USER_HEADER+TR_USER_MAX*TR_USER_RECORD)
 _Static_assert(TR_USER_BANK_A+TR_USER_BANK_SIZE<=TR_USER_BANK_B,"bank overlap");
-_Static_assert(TR_USER_BANK_B+TR_USER_BANK_SIZE<=0x0C80u,"legacy channel boundary");
+_Static_assert(TR_USER_BANK_B+TR_USER_BANK_SIZE<=0x1BD0u,"legacy channel boundary");
 static inline uint32_t tr_user_crc_add(uint32_t c,const uint8_t *b,unsigned n){
  for(unsigned i=0;i<n;i++){c^=b[i];for(unsigned j=0;j<8;j++)c=(c>>1)^((0u-(c&1u))&0xedb88320u);}return c;
 }
