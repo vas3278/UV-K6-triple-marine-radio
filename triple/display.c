@@ -125,11 +125,28 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   if(r->mode==TR_MEMORY){memcpy(heading,r->name,9);heading[8]=0;}else if(r->mode!=TR_DIRECT){unsigned w=r->channel>999?4:r->channel>99?3:2;unsigned l=strlen(heading);heading[l++]=' ';digits(heading+l,r->channel,w);}
   unsigned len=strlen(heading),sc=len<=6?4:3;
   text(b,20+(108-len*4*sc)/2,9,heading,sc);
-  text(b,20,32,num,3);
-  text(b,22,53,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",2);
-  char sql[]="S0";sql[1]='0'+r->sql_level;text(b,53,53,sql,2);
-  if(r->tx_hz && r->tx_hz!=r->hz)text(b,75,53,r->mode>=TR_DIRECT?(r->tx_hz>r->hz?"+":"-"):"DUP",2);
-  if(r->mode==TR_MEMORY){if(r->rx_type||r->tx_type)text(b,87,53,(r->rx_type>=2||r->tx_type>=2)?"DCS":"CT",1);if(r->roger)text(b,119,53,"R",1);}
+  bool duplex=r->tx_hz&&r->tx_hz!=r->hz;
+  if(duplex){
+   text(b,21,30,"RX",1);text(b,36,28,num,2);
+   digits(num,r->tx_hz/1000000,3);num[3]='.';digits(num+4,(r->tx_hz%1000000)/10,5);
+   text(b,21,43,"TX",1);text(b,36,41,num,2);
+  }else{
+   text(b,20,30,num,3);
+   text(b,55,47,r->mod==TR_AM||!r->tx_hz?"RX ONLY":"SIMPLEX",1);
+  }
+  for(unsigned x=20;x<128;x++)pixel(b,x,55);
+  text(b,21,57,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",1);
+  char sql[]="S0";sql[1]='0'+r->sql_level;text(b,41,57,sql,1);
+  if(r->mode==TR_MEMORY){
+   for(unsigned k=0;k<2;k++){
+    unsigned type=k?r->tx_type:r->rx_type,code=k?r->tx_code:r->rx_code;
+    char css[8];css[0]=k?'T':'R';
+    if(type==1&&code<50){unsigned n=tr_ctcss_values[code];digits(css+1,n/10,3);css[4]='.';css[5]='0'+n%10;css[6]=0;if(css[1]=='0')memmove(css+1,css+2,5);}
+    else if(type>=2&&type<=3&&code<104){unsigned n=tr_dcs_values[code];css[1]='0'+((n>>6)&7);css[2]='0'+((n>>3)&7);css[3]='0'+(n&7);css[4]=type==2?'N':'I';css[5]=0;}
+    else strcpy(css+1,"OFF");
+    text(b,k?94:61,57,css,1);
+   }
+  }
   return;
  }
  if(v->menu){
@@ -186,5 +203,5 @@ void tr_display(uint8_t b[8][128],const TrDisplayView *v){uint8_t *pages[8];for(
 void tr_display_split(uint8_t status[128],uint8_t frame[7][128],const TrDisplayView *v){uint8_t *pages[8]={status};for(unsigned i=1;i<8;i++)pages[i]=frame[i-1];render(pages,v);}
 void tr_display_view(TrDisplayView *v,const TrState *s,const TrSquelch q[3],uint32_t now,int rx,int tx,unsigned battery){
  memset(v,0,sizeof *v);v->telemetry=s->telemetry;v->baud_index=s->baud_index;v->selected=s->selected;v->sql_default=s->sql_level;v->auto_zero_s=s->auto_zero_s;v->syl_zero_s=s->syl_zero_s;v->syl=s->syl;v->power=s->power;v->rx=rx;v->tx=tx;v->battery=battery>4?4:battery;
- for(unsigned i=0;i<3;i++){const TrSlot *a=&s->slot[i];TrDisplayRow *r=&v->row[i];r->mode=a->mode;r->mod=tr_mod(a);if(a->mode==TR_MEMORY){memcpy(r->name,a->user.name,9);r->rx_type=a->user.rx_type;r->rx_code=a->user.rx_code;r->tx_type=a->user.tx_type;r->roger=a->user.roger;}r->channel=a->mode<3&&a->channel[a->mode]<s->plans[a->mode].count?s->plans[a->mode].entries[a->channel[a->mode]].number:0;r->hz=a->profile[a->mode].rx_hz;r->tx_hz=a->profile[a->mode].tx_hz;r->sql_level=a->sql;r->enabled=a->rx_enabled;r->age=tr_sq_age(&q[i],now);r->signal=q[i].signal&&now-q[i].last_signal_ms<3000u;r->strength=q[i].strength;}
+ for(unsigned i=0;i<3;i++){const TrSlot *a=&s->slot[i];TrDisplayRow *r=&v->row[i];r->mode=a->mode;r->mod=tr_mod(a);if(a->mode==TR_MEMORY){memcpy(r->name,a->user.name,9);r->rx_type=a->user.rx_type;r->rx_code=a->user.rx_code;r->tx_type=a->user.tx_type;r->tx_code=a->user.tx_code;r->roger=a->user.roger;}r->channel=a->mode<3&&a->channel[a->mode]<s->plans[a->mode].count?s->plans[a->mode].entries[a->channel[a->mode]].number:0;r->hz=a->profile[a->mode].rx_hz;r->tx_hz=a->profile[a->mode].tx_hz;r->sql_level=a->sql;r->enabled=a->rx_enabled;r->age=tr_sq_age(&q[i],now);r->signal=q[i].signal&&now-q[i].last_signal_ms<3000u;r->strength=q[i].strength;}
 }
