@@ -91,7 +91,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   text(b,32,57,v->channel_delete?"M YES EXIT NO":v->channel_cursor?"M OPEN * DEL EXIT":"M NEW EXIT",1);return;
  }
  if(v->diagnostic&&!v->menu&&!v->edit){
-  unsigned i=v->tx>=0?(unsigned)v->tx:v->rx>=0?(unsigned)v->rx:v->selected;
+  unsigned i=v->tx>=0?(unsigned)v->tx:v->selected;
   if(i>=3)i=v->selected;
   const TrDisplayRow *r=&v->row[i];char num[12];
   for(unsigned y=8;y<64;y++)pixel(b,19,y);
