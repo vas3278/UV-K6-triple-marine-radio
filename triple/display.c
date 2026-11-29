@@ -3,15 +3,31 @@
 /* 3x5 glyphs, rows encoded MSB-left. Lowercase m and Cyrillic glyphs use internal tokens. */
 static const struct {char c; uint8_t r[5];} glyphs[]={
 {'0',{7,5,5,5,7}},{'1',{2,6,2,2,7}},{'2',{7,1,7,4,7}},{'3',{7,1,7,1,7}},{'4',{5,5,7,1,1}},{'5',{7,4,7,1,7}},{'6',{7,4,7,5,7}},{'7',{7,1,2,2,2}},{'8',{7,5,7,5,7}},{'9',{7,5,7,1,7}},
-{'A',{2,5,7,5,5}},{'B',{6,5,6,5,6}},{'C',{7,4,4,4,7}},{'M',{5,7,7,5,5}},{'O',{7,5,5,5,7}},{'P',{6,5,6,4,4}},{'E',{7,4,6,4,7}},{'h',{5,5,7,1,1}},{'p',{7,5,5,5,5}},{'v',{6,5,6,5,6}},
-{'H',{5,5,7,5,5}},{'D',{6,5,5,5,6}},{'N',{5,7,7,7,5}},{'W',{5,5,7,7,5}},{'I',{7,2,2,2,7}},{'G',{7,4,5,5,7}},{'R',{6,5,6,5,5}},{'X',{5,5,2,5,5}},{'T',{7,2,2,2,2}},{'S',{7,4,7,1,7}},{'Q',{7,5,5,7,1}},{'L',{4,4,4,4,7}},{'K',{5,5,6,5,5}},{'Z',{7,1,2,4,7}},{'V',{5,5,5,5,2}},{'Y',{5,5,2,2,2}},{'U',{5,5,5,5,7}},{'F',{7,4,6,4,4}},{'m',{0,7,7,5,5}},{'.',{0,0,0,0,2}},{'/',{1,1,2,4,4}},{'-',{0,0,7,0,0}}};
+{'A',{2,5,7,5,5}},{'B',{6,5,6,5,6}},{'C',{7,4,4,4,7}},{'M',{5,7,5,5,5}},{'O',{7,5,5,5,7}},{'P',{6,5,6,4,4}},{'E',{7,4,6,4,7}},{'h',{5,5,7,1,1}},{'p',{7,5,5,5,5}},{'v',{6,5,6,5,6}},
+{'H',{5,5,7,5,5}},{'D',{6,5,5,5,6}},{'N',{5,7,5,7,5}},{'W',{5,5,7,7,5}},{'I',{7,2,2,2,7}},{'G',{7,4,5,5,7}},{'R',{6,5,6,5,5}},{'X',{5,5,2,5,5}},{'T',{7,2,2,2,2}},{'S',{7,4,7,1,7}},{'Q',{7,5,5,7,1}},{'L',{4,4,4,4,7}},{'K',{5,5,6,5,5}},{'Z',{7,1,2,4,7}},{'V',{5,5,5,5,2}},{'Y',{5,5,2,2,2}},{'U',{5,5,5,5,7}},{'F',{7,4,6,4,4}},{'m',{0,7,7,5,5}},{'.',{0,0,0,0,2}},{'/',{1,1,2,4,4}},{'-',{0,0,7,0,0}}};
 static void pixel(uint8_t *b[8],unsigned x,unsigned y){if(x<128&&y<64)b[y/8][x]|=(uint8_t)(1u<<(y%8));}
-static void text(uint8_t *b[8],unsigned x,unsigned y,const char *s,unsigned scale){for(;*s;s++,x+=4*scale){for(unsigned g=0;g<sizeof glyphs/sizeof *glyphs;g++)if(glyphs[g].c==*s){for(unsigned r=0;r<5;r++)for(unsigned c=0;c<3;c++)if(glyphs[g].r[r]&(4u>>c))for(unsigned dy=0;dy<scale;dy++)for(unsigned dx=0;dx<scale;dx++)pixel(b,x+c*scale+dx,y+r*scale+dy);break;}}}
+/* Compact 4x6 face: distinct diagonal N, central V of M, and W. */
+static void text(uint8_t *b[8],unsigned x,unsigned y,const char *s,unsigned scale){
+ for(;*s;s++,x+=(scale==1?5:4*scale)){
+  for(unsigned g=0;g<sizeof glyphs/sizeof *glyphs;g++)if(glyphs[g].c==*s){
+   if(scale==1){
+    static const uint8_t m[]={9,15,15,9,9,9},n[]={9,13,13,11,11,9},w[]={9,9,9,15,15,6};
+    for(unsigned r=0;r<6;r++){unsigned z=glyphs[g].r[r*5/6];unsigned bits=((z&4)<<1)|((z&2)?6:0)|(z&1);
+     if(*s=='M')bits=m[r];else if(*s=='N')bits=n[r];else if(*s=='W')bits=w[r];
+     for(unsigned k=0;k<4;k++)if(bits&(8u>>k))pixel(b,x+k,y+r);
+    }
+   }else{
+    for(unsigned r=0;r<5;r++)for(unsigned k=0;k<3;k++)if(glyphs[g].r[r]&(4u>>k))for(unsigned dy=0;dy<scale;dy++)for(unsigned dx=0;dx<scale;dx++)pixel(b,x+k*scale+dx,y+r*scale+dy);
+   }
+   break;
+  }
+ }
+}
 static void digits(char *s,unsigned n,unsigned width){s[width]=0;while(width){s[--width]=(char)('0'+n%10);n/=10;}}
 static void render(uint8_t *b[8],const TrDisplayView *v){
  for(unsigned page=0;page<8;page++){memset(b[page],0,128);} unsigned count=0; for(unsigned i=0;i<3;i++)count+=v->row[i].enabled;
- char status[]="RX 0/3";status[3]=(char)('0'+count);text(b,1,1,status,1);text(b,55,1,v->syl?"SYL":"AUTO",1);
- char sql[]="SQL0";sql[3]=(char)('0'+(v->row[0].sql_level>9?9:v->row[0].sql_level));(void)sql;if(v->notice)text(b,30,1,v->notice==1?"SAVED":"ERR",1);else if(v->locked)text(b,30,1,"LOCK",1);else text(b,30,1,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
+ char status[]="0/3";status[0]=(char)('0'+count);text(b,1,1,status,1);text(b,60,1,v->syl?"SYL":"AUTO",1);
+ char sql[]="SQL0";sql[3]=(char)('0'+(v->row[0].sql_level>9?9:v->row[0].sql_level));(void)sql;if(v->notice)text(b,30,1,v->notice==1?"SAVED":"ERR",1);else if(v->locked)text(b,30,1,"LOCK",1);else text(b,27,1,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
  for(unsigned x=114;x<126;x++){pixel(b,x,1);pixel(b,x,6);}for(unsigned y=1;y<=6;y++){pixel(b,114,y);pixel(b,125,y);}pixel(b,126,3);pixel(b,126,4);for(unsigned x=116;x<116+(v->battery>4?4:v->battery)*2u;x++)for(unsigned y=3;y<5;y++)pixel(b,x,y);
  if(v->diagnostic&&!v->menu&&!v->edit){
   unsigned i=v->tx>=0?(unsigned)v->tx:v->rx>=0?(unsigned)v->rx:v->selected;
@@ -30,7 +46,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    for(unsigned x=0;x<19;x++)pixel(b,x,y+17);
   }
   text(b,22,10,r->mode==TR_DIRECT?"pv":r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABI",2);
-  text(b,104,10,v->tx==(int)i?"TX":v->rx==(int)i?"RX":r->enabled?"WAIT":"OFF",1);
+  text(b,103,10,v->tx==(int)i?"TX":v->rx==(int)i?"RX":r->enabled?"WAIT":"OFF",1);
   digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
   if(r->mode==TR_DIRECT){text(b,21,26,num,3);}
   else {char ch[6];unsigned w=r->channel>999?4:r->channel>99?3:2;digits(ch,r->channel,w);unsigned sc=w>3?4:5;text(b,20+(108-w*4*sc)/2,17,ch,sc);text(b,38,42,num,2);}
@@ -66,18 +82,18 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   if(v->menu_edit){for(unsigned x0=8;x0<120;x0++){pixel(b,x0,25);pixel(b,x0,46);}for(unsigned y=25;y<=46;y++){pixel(b,8,y);pixel(b,119,y);}}
   if(v->submenu&&timing)text(b,104,48,v->submenu==4?"S":"MS",1);
   digits(idx,v->submenu?v->submenu:v->menu,2);idx[2]='/';digits(idx+3,v->submenu?(timing?4:8):8,2);
-  text(b,2,57,idx,1);text(b,30,57,v->menu_edit?"M OK  EXIT CANCEL":"UP/DN  M EDIT  EXIT",1);
+  text(b,2,57,idx,1);text(b,30,57,v->menu_edit?"M OK EXIT CANCEL":"UP/DN M EDIT EXIT",1);
   return;
  }
  for(unsigned i=0;i<3;i++){
  const TrDisplayRow *r=&v->row[i];unsigned y=8+i*18;char slot[]={(char)('A'+i),0};text(b,2,y+4,slot,2);char num[12];
- if(r->mode==TR_DIRECT){text(b,11,y+2,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",1);if(r->hz&&r->hz<1000000000u){digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);text(b,11,y+7,num,2);}else text(b,11,y+7,"---",2);}
+ if(r->mode==TR_DIRECT){text(b,11,y+1,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",1);if(r->hz&&r->hz<1000000000u){digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);text(b,11,y+7,num,2);}else text(b,11,y+7,"---",2);}
  else {text(b,11,y+4,r->mode==TR_RIVER?"PEh":r->mode==TR_AVIA?"ABI":"MOP",2);if(r->channel&&r->channel<=9999)digits(num,r->channel,r->channel>999?4:r->channel>99?3:2);else strcpy(num,"--");text(b,36,y+2,num,r->channel>999?2:3);}
 
  char level[]="S0";level[1]='0'+r->sql_level;text(b,116,y+2,level,1);
  bool tx=v->tx==(int)i,rx=r->enabled&&v->rx==(int)i;
  if(r->enabled&&r->signal&&!rx&&!tx){text(b,85,y+2,"SIG",1);for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,99+k*2,y+6-h);}
- if(tx)text(b,87,y+10,"TX",1);else if(rx){text(b,87,y+10,"RX",1);if(r->signal)for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,103+k*3,y+14-h);}else {if(!r->enabled)text(b,87,y+2,"OFF",1);if(r->age>=0&&r->age<60){char age[]="RX 00m";age[3]=(char)('0'+r->age/10);age[4]=(char)('0'+r->age%10);text(b,87,y+10,age,1);}}
+ if(tx)text(b,87,y+10,"TX",1);else if(rx){text(b,87,y+10,"RX",1);if(r->signal)for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,103+k*3,y+14-h);}else {if(!r->enabled)text(b,87,y+2,"OFF",1);if(r->age>=0&&r->age<60){char age[]="RX 00m";age[3]=(char)('0'+r->age/10);age[4]=(char)('0'+r->age%10);text(b,85,y+10,age,1);}}
  if(v->edit&&v->selected==i){
   for(unsigned yy=y+1;yy<y+17;yy++)for(unsigned x=1;x<127;x++)b[yy/8][x]&=(uint8_t)~(1u<<(yy%8));
   text(b,3,y+2,v->edit==2?"FREQ":"CH",1);
