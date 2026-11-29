@@ -59,7 +59,7 @@ static void user_load(void){
  user_bank=vb&&(!va||(int32_t)(tr_store_get(b+4,4)-tr_store_get(a+4,4))>0);
  const uint8_t *h=user_bank?b:a;user_seq=tr_store_get(h+4,4);gTriple.user_count=h[8];
  for(unsigned i=0;i<h[8];i++){EEPROM_ReadBuffer(user_addr(user_bank)+32+i*24,rec,24);tr_user_decode(rec,&gTriple.users[i]);}
- for(unsigned i=0;i<TR_COUNT;i++){if(h[9+i]<gTriple.user_count)tr_user_select(&gTriple,i,h[9+i]);}
+ for(unsigned i=0;i<TR_COUNT;i++){if(h[9+i]<gTriple.user_count){bool enabled=gTriple.slot[i].rx_enabled;tr_user_select(&gTriple,i,h[9+i]);gTriple.slot[i].rx_enabled=enabled;}}
 }
 static bool user_save(void){
  unsigned bank=user_bank^1u;uint16_t a=user_addr(bank);uint8_t h[32]={0},b[24],check[32];
@@ -73,10 +73,10 @@ static bool user_save(void){
  user_bank=bank;user_seq++;return true;
 }
 static void store_load(void){
- uint8_t a[64],b[64];TrState x=gTriple;
+ uint8_t a[64],b[64];
  EEPROM_ReadBuffer(RX_STORE_A,a,64);EEPROM_ReadBuffer(RX_STORE_B,b,64);
- bool va=tr_store_decode(a,&x);
- if(va){gTriple=x;store_seq=tr_store_get(a+4,4);store_bank=0;}
+ bool va=tr_store_decode(a,&gTriple);
+ if(va){store_seq=tr_store_get(a+4,4);store_bank=0;}
  if((!va||(int32_t)(tr_store_get(b+4,4)-store_seq)>0)&&tr_store_decode(b,&gTriple)){store_seq=tr_store_get(b+4,4);store_bank=1;}
 }
 static bool store_save(void){
