@@ -38,13 +38,13 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   if(!v->submenu&&v->menu==2)value=n?"SYL":"AUTO";
   if(!v->submenu&&v->menu==7)value=n==2?"HIGH":n==1?"MID":"LOW";
   if(!v->submenu&&v->menu==3){static const uint32_t steps[]={2500,5000,6250,10000,12500,25000,50000,100000};n=steps[n>=0&&n<8?n:0];}
-  if(!value){unsigned neg=n<0;unsigned mag=neg?-n:n;while(width>1&&mag<10u){width--; } /* trim below using decimal length */
+  if(!value){unsigned neg=n<0;unsigned mag=neg?-n:n;
    width=1;for(unsigned z=mag;z>=10;z/=10)width++;if(neg)buf[0]='-';digits(buf+neg,mag,width);value=buf;}
   unsigned len=strlen(name);text(b,(128-len*8)/2,12,name,2);
   len=strlen(value);unsigned scale=len<=8?3:2;unsigned x=(128-len*4*scale)/2;
   if(!v->menu_edit||!v->menu_blink)text(b,x,29,value,scale);
   if(v->menu_edit){for(unsigned x0=8;x0<120;x0++){pixel(b,x0,25);pixel(b,x0,46);}for(unsigned y=25;y<=46;y++){pixel(b,8,y);pixel(b,119,y);}}
-  else if(v->submenu&&timing)text(b,104,46,v->submenu==4?"S":"MS",1);
+  if(v->submenu&&timing)text(b,104,48,v->submenu==4?"S":"MS",1);
   digits(idx,v->submenu?v->submenu:v->menu,2);idx[2]='/';digits(idx+3,v->submenu?(timing?4:8):8,2);
   text(b,2,57,idx,1);text(b,30,57,v->menu_edit?"M OK  EXIT CANCEL":"UP/DN  M EDIT  EXIT",1);
   return;
