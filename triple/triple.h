@@ -19,6 +19,8 @@ typedef struct { TrMode mode, last_ship; TrProfile profile[5]; TrUserChannel use
 typedef enum { TR_LOW, TR_MID, TR_HIGH } TrPower;
 static inline uint32_t tr_uart_baud(unsigned i){static const uint32_t rates[]={9600,19200,38400,57600,115200,230400};return rates[i<6?i:4];}
 typedef struct { bool telemetry; uint8_t baud_index; TrUserChannel users[TR_USER_MAX]; uint8_t user_count; TrSlot slot[TR_COUNT]; uint16_t norm_gain[4]; int16_t norm_offset[4]; uint8_t selected, cursor; bool syl; int8_t tx_owner; TrPlan plans[3]; uint8_t sql_level; TrPower power, default_power; uint16_t settle_ms, window_ms, syl_settle_ms, syl_window_ms, auto_hang_ms, syl_hang_ms, tot_s, auto_zero_s, syl_zero_s; } TrState;
+void tr_user_sort(TrState *s);
+bool tr_user_delete(TrState *s,unsigned index);
 bool tr_user_select(TrState *s,unsigned slot,unsigned index);
 bool tr_user_save(TrState *s,unsigned index,const TrUserChannel *ch);
 TrMod tr_mod(const TrSlot *v);
