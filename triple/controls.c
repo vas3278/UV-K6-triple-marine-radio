@@ -19,7 +19,7 @@ int tr_controls_ptt_down(TrControls *c,TrState *s,unsigned slot){
 }
 static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
  if(s->tx_owner>=0){c->edit=0;return EV_NONE;}
- if(c->locked){if(k==KF&&longpress)c->locked=false;return EV_NONE;}
+ if(c->locked){if(k==K2&&longpress)c->locked=false;return EV_NONE;}
  if(c->menu){
   static const uint32_t steps[]={2500,5000,6250,10000,12500,25000,50000,100000};
   bool timing=c->menu==4||c->menu==5, syl=c->menu==5;
@@ -55,6 +55,7 @@ static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
  }
  TrSlot *v=&s->slot[s->selected];
  if(c->edit){if(longpress)return EV_NONE; if(k<=K9){if(c->n<(c->edit==2?8:4)){c->digits=c->digits*10+(unsigned)k;c->n++;}return EV_NONE;} if(k==KEXIT){c->edit=0;return EV_NONE;} if(k==KM){if(c->edit==1){if(!c->n)return EV_ERROR;if(s->plans[v->mode].count&&!tr_channel_select(s,c->digits))return EV_ERROR;c->edit=0;return EV_CHANNEL;} if(!commit_frequency(c,s))return EV_ERROR;}return EV_NONE;}
+ if(k==K2&&longpress){c->locked=true;return EV_NONE;}
  if(k>=K1&&k<=K3){tr_select(s,k-K1);return EV_NONE;}
  switch(k){case K4:if(!longpress)tr_cycle_mod(s);break;case K5:if(longpress){c->edit=2;c->digits=0;c->n=0;}else tr_mode_short(s);break;
  case KM:if(!longpress){c->menu=1;c->submenu=0;c->menu_edit=false;return EV_MENU;}c->edit=v->mode==TR_DIRECT?2:1;c->digits=0;c->n=0;break;
@@ -64,7 +65,7 @@ static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
  case K6:if(!longpress){s->power=(s->power+1)%3;return EV_POWER;}break;
  case KEXIT:if(longpress)return EV_SAVE;break;
  case KSTAR:if(longpress){for(unsigned i=0;i<3;i++)s->slot[i].rx_enabled=true;}else tr_toggle_rx(s);break;
- case K0:if(longpress)return EV_MON_ON;break;case KF:if(longpress)c->locked=true;else c->diagnostic=!c->diagnostic;break;default:break;}
+ case K0:if(longpress)return EV_MON_ON;break;case KF:if(!longpress)c->diagnostic=!c->diagnostic;break;default:break;}
  return EV_NONE;
 }
 static bool repeats(TrKey k){return k==KUP||k==KDOWN||k==K7||k==K9;}
