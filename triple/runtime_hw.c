@@ -13,6 +13,7 @@
 #include "helper/battery.h"
 #include "board.h"
 #include "radio.h"
+#include "dcs.h"
 #include "settings.h"
 #include "misc.h"
 #include "driver/bk4819-regs.h"
@@ -182,6 +183,12 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  memset(&tx_vfo,0,sizeof tx_vfo);
  tx_vfo.pRX=&tx_vfo.freq_config_RX;tx_vfo.pTX=&tx_vfo.freq_config_TX;
  tx_vfo.pRX->Frequency=p->rx_hz/10;tx_vfo.pTX->Frequency=p->tx_hz/10;
+ if(v->mode==TR_MEMORY){
+  unsigned type=v->user.tx_type,code=v->user.tx_code;
+  if(type>3||(type&&code>=(type==1?50u:104u)))return false;
+  tx_vfo.pTX->CodeType=(DCS_CodeType_t)type;
+  tx_vfo.pTX->Code=code;
+ }
  tx_vfo.Modulation=MODULATION_FM;
  tx_vfo.CHANNEL_BANDWIDTH=tr_mod(v)==TR_FMW?BK4819_FILTER_BW_WIDE:BK4819_FILTER_BW_NARROW;
  tx_vfo.OUTPUT_POWER=power==TR_HIGH?OUTPUT_POWER_HIGH:power==TR_MID?OUTPUT_POWER_MID:OUTPUT_POWER_LOW1;
