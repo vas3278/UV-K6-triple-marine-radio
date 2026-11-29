@@ -33,7 +33,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   text(b,104,10,v->tx==(int)i?"TX":v->rx==(int)i?"RX":r->enabled?"WAIT":"OFF",1);
   digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
   if(r->mode==TR_DIRECT){text(b,21,26,num,3);}
-  else {char ch[6];unsigned w=r->channel>999?4:r->channel>99?3:2;digits(ch,r->channel,w);unsigned sc=w>3?4:5;text(b,20+(108-w*4*sc)/2,20,ch,sc);text(b,38,46,num,1);}
+  else {char ch[6];unsigned w=r->channel>999?4:r->channel>99?3:2;digits(ch,r->channel,w);unsigned sc=w>3?4:5;text(b,20+(108-w*4*sc)/2,17,ch,sc);text(b,38,42,num,2);}
   text(b,22,53,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",2);
   char sql[]="S0";sql[1]='0'+r->sql_level;text(b,50,53,sql,2);
   text(b,70,53,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",2);
