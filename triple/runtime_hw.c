@@ -81,10 +81,10 @@ static void configure_rx(TrMod mod){
  active_mod=mod;rx_config_valid=true;
 }
 #ifdef ENABLE_UART
-static uint32_t frame[12],frame_seq,frame_last;
+static uint32_t frame[25],frame_seq,frame_last;
 static unsigned frame_pos=sizeof frame;
 static void diag_poll(uint32_t ms){
- if(frame_pos==sizeof frame && ms-frame_last>=25u){
+ if(frame_pos==sizeof frame && ms-frame_last>=50u){
   frame_last=ms;TrScheduler *r=&runtime.rx;unsigned i=gTriple.selected;
   if(i>=3)i=0;
   TrProbeSample p=r->diag_raw[i];
@@ -94,6 +94,8 @@ static void diag_poll(uint32_t ms){
   frame[6]=i|((uint32_t)gTriple.slot[i].sql<<8)|((uint32_t)gTriple.syl<<16)|((uint32_t)runtime.q[i].open<<17);
   frame[7]=r->diag_seq[i];frame[8]=r->window.count;
   frame[9]=r->diag_ms[i];frame[10]=tr_diag_missed;frame[11]=tr_diag_late;
+  frame[12]=r->trace_seq;frame[13]=r->trace_flags|((uint32_t)r->trace_count<<8)|((uint32_t)r->trace_slot<<16);
+  memcpy(&frame[14],&r->trace_features,7*sizeof(float));memcpy(&frame[21],r->trace_bg,3*sizeof(float));memcpy(&frame[24],&r->trace_acc,sizeof(float));
   frame_pos=0;
  }
  if(frame_pos<sizeof frame && !(UART1->IF & UART_IF_TXFIFO_FULL_MASK))UART1->TDR=((const uint8_t*)frame)[frame_pos++];
