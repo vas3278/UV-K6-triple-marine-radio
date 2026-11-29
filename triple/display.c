@@ -55,10 +55,10 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
  char sql[]="SQL0";sql[3]=(char)('0'+(v->row[0].sql_level>9?9:v->row[0].sql_level));(void)sql;if(v->notice)text(b,30,1,v->notice==1?"SAVED":"ERR",1);else if(v->locked)text(b,30,1,"LOCK",1);else text(b,27,1,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
  if(!v->menu&&!v->channel_open&&!v->channel_list&&!v->notice&&!v->locked){
   unsigned i=v->selected;for(unsigned j=0;j<3;j++)if(v->row[j].tone_pending&&v->row[j].signal){i=j;break;}
-  const TrDisplayRow *r=&v->row[i];if(r->rx_type&&r->tone_pending&&r->signal){
+  const TrDisplayRow *r=&v->row[i];if(r->received_type){
    char code[7];bool ok=false;
-   if(r->rx_type==1&&r->rx_code<50){unsigned n=tr_ctcss_values[r->rx_code];digits(code,n/10,3);code[3]='.';code[4]='0'+n%10;code[5]=0;ok=true;}
-   else if(r->rx_type>=2&&r->rx_type<=3&&r->rx_code<104){unsigned n=tr_dcs_values[r->rx_code];code[0]='D';code[1]='0'+((n>>6)&7);code[2]='0'+((n>>3)&7);code[3]='0'+(n&7);code[4]=r->rx_type==2?'N':'I';code[5]=0;ok=true;}
+   if(r->received_type==1&&r->received_code<50){unsigned n=tr_ctcss_values[r->received_code];digits(code,n/10,3);code[3]='.';code[4]='0'+n%10;code[5]=0;ok=true;}
+   else if(r->received_type>=2&&r->received_type<=3&&r->received_code<104){unsigned n=tr_dcs_values[r->received_code];code[0]='D';code[1]='0'+((n>>6)&7);code[2]='0'+((n>>3)&7);code[3]='0'+(n&7);code[4]=r->received_type==2?'N':'I';code[5]=0;ok=true;}
    if(ok){memset(b[0]+82,0,31);text(b,83,1,code,1);}
   }
  }
