@@ -40,9 +40,12 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    if(q->mode==TR_DIRECT)strcpy(label,"pv");
    else {label[0]=q->mode==TR_MARINE?'M':q->mode==TR_RIVER?'P':'A';digits(label+1,q->channel,q->channel>99?3:2);}
    text(b,1,y+8,label,1);
-   if(q->enabled&&q->signal)for(unsigned h=0;h<(q->strength+6)/7&&h<15;h++)pixel(b,17,y+16-h);
-   if(j==v->selected)for(unsigned x=5;x<15;x++)pixel(b,x,y+3);
-   if(v->tx==(int)j||v->rx==(int)j||(q->enabled&&q->signal&&v->menu_blink))for(unsigned yy=y;yy<y+17;yy++)for(unsigned x=0;x<19;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
+   if(q->enabled&&q->signal&&(v->rx==(int)j||v->menu_blink))for(unsigned h=0;h<(q->strength+6)/7&&h<15;h++)pixel(b,17,y+16-h);
+   if(v->tx==(int)j)text(b,7,y+1,"TX",1);
+   else if(v->rx==(int)j)text(b,7,y+1,"RX",1);
+   else if(!q->enabled)text(b,4,y+1,"OFF",1);
+   else if(j==v->selected)for(unsigned x=6;x<15;x++)pixel(b,x,y+3);
+   if((v->tx==(int)j&&v->menu_blink)||v->rx==(int)j)for(unsigned yy=y;yy<y+17;yy++)for(unsigned x=0;x<19;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
    for(unsigned x=0;x<19;x++)pixel(b,x,y+17);
   }
   text(b,22,10,r->mode==TR_DIRECT?"pv":r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABI",2);
@@ -92,7 +95,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
 
  char level[]="S0";level[1]='0'+r->sql_level;text(b,116,y+2,level,1);
  bool tx=v->tx==(int)i,rx=r->enabled&&v->rx==(int)i;
- if(r->enabled&&r->signal&&!rx&&!tx){text(b,85,y+2,"SIG",1);for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,99+k*2,y+6-h);}
+ if(r->enabled&&r->signal&&!rx&&!tx&&v->menu_blink){text(b,85,y+2,"SIG",1);for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,99+k*2,y+6-h);}
  if(tx)text(b,87,y+10,"TX",1);else if(rx){text(b,87,y+10,"RX",1);if(r->signal)for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,103+k*3,y+14-h);}else {if(!r->enabled)text(b,87,y+2,"OFF",1);if(r->age>=0&&r->age<60){char age[]="RX 00m";age[3]=(char)('0'+r->age/10);age[4]=(char)('0'+r->age%10);text(b,85,y+10,age,1);}}
  if(v->edit&&v->selected==i){
   for(unsigned yy=y+1;yy<y+17;yy++)for(unsigned x=1;x<127;x++)b[yy/8][x]&=(uint8_t)~(1u<<(yy%8));
@@ -100,7 +103,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   unsigned n=v->n>8?8:v->n;digits(num,v->digits,n);num[n]='-';num[n+1]=0;text(b,3,y+7,num,2);text(b,85,y+2,"M OK",1);text(b,85,y+10,"EXIT",1);
  }
  if(v->selected==i){for(unsigned x=0;x<128;x++){pixel(b,x,y);pixel(b,x,y+17);}for(unsigned yy=y;yy<y+18;yy++){pixel(b,0,yy);pixel(b,127,yy);}}
- if(tx||rx)for(unsigned yy=y;yy<y+18;yy++)for(unsigned x=0;x<128;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
+ if((tx&&v->menu_blink)||rx)for(unsigned yy=y;yy<y+18;yy++)for(unsigned x=0;x<128;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
  }
 }
 void tr_display(uint8_t b[8][128],const TrDisplayView *v){uint8_t *pages[8];for(unsigned i=0;i<8;i++)pages[i]=b[i];render(pages,v);}
