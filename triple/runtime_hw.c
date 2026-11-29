@@ -69,11 +69,11 @@ static bool user_save(void){
  user_bank=bank;user_seq++;return true;
 }
 static void store_load(void){
- uint8_t a[64],b[64];TrState x=gTriple,y=gTriple;
+ uint8_t a[64],b[64];TrState x=gTriple;
  EEPROM_ReadBuffer(RX_STORE_A,a,64);EEPROM_ReadBuffer(RX_STORE_B,b,64);
- bool va=tr_store_decode(a,&x),vb=tr_store_decode(b,&y);
- if(vb&&(!va||(int32_t)(tr_store_get(b+4,4)-tr_store_get(a+4,4))>0)){gTriple=y;store_seq=tr_store_get(b+4,4);store_bank=1;}
- else if(va){gTriple=x;store_seq=tr_store_get(a+4,4);store_bank=0;}
+ bool va=tr_store_decode(a,&x);
+ if(va){gTriple=x;store_seq=tr_store_get(a+4,4);store_bank=0;}
+ if((!va||(int32_t)(tr_store_get(b+4,4)-store_seq)>0)&&tr_store_decode(b,&gTriple)){store_seq=tr_store_get(b+4,4);store_bank=1;}
 }
 static bool store_save(void){
  uint8_t b[64],check[64];unsigned bank=store_bank^1u;uint16_t addr=bank?RX_STORE_B:RX_STORE_A;
