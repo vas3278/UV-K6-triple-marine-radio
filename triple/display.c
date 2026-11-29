@@ -88,7 +88,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   text(b,(128-strlen(title)*8)/2,11,title,2);
   unsigned len=strlen(name);text(b,(128-len*12)/2,29,name,3);
   char idx[6];digits(idx,v->channel_cursor,2);idx[2]='/';digits(idx+3,v->user_count,2);text(b,2,57,idx,1);
-  text(b,32,57,v->channel_delete?"M YES EXIT NO":"M OPEN * DEL EXIT",1);return;
+  text(b,32,57,v->channel_delete?"M YES EXIT NO":v->channel_cursor?"M OPEN * DEL EXIT":"M NEW EXIT",1);return;
  }
  if(v->diagnostic&&!v->menu&&!v->edit){
   unsigned i=v->tx>=0?(unsigned)v->tx:v->rx>=0?(unsigned)v->rx:v->selected;
@@ -99,8 +99,9 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    const TrDisplayRow *q=&v->row[j];unsigned y=8+j*18;
    char label[6]={(char)('1'+j),0};text(b,1,y+1,label,1);
    if(q->mode==TR_MEMORY){memcpy(label,q->name,3);label[3]=0;}
-   else if(q->mode==TR_DIRECT)strcpy(label,"pv");
+   else if(q->mode==TR_DIRECT)strcpy(label,"pPh");
    else {label[0]=q->mode==TR_MARINE?'M':q->mode==TR_RIVER?'P':'A';digits(label+1,q->channel,q->channel>99?3:2);}
+   if(strlen(label)>3)label[3]=0;
    text(b,1,y+8,label,1);
    if(q->enabled&&q->signal&&(v->rx==(int)j||v->menu_blink))for(unsigned h=0;h<((unsigned)q->strength+6u)/7u&&h<15u;h++)pixel(b,17,y+16-h);
    if(v->tx==(int)j)text(b,7,y+1,"TX",1);
@@ -111,10 +112,10 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    if((v->tx==(int)j&&v->menu_blink)||v->rx==(int)j)for(unsigned yy=y;yy<y+17;yy++)for(unsigned x=0;x<19;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
    for(unsigned x=0;x<19;x++)pixel(b,x,y+17);
   }
-  const char *mode=r->mode==TR_DIRECT?"pv":r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABI";
+  const char *mode=r->mode==TR_DIRECT?"pPh":r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABiA";
   digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
   char heading[12];strcpy(heading,mode);
-  if(r->mode==TR_MEMORY){memcpy(heading,r->name,9);heading[8]=0;}else if(r->mode!=TR_DIRECT){unsigned w=r->channel>999?4:r->channel>99?3:2;unsigned l=strlen(heading);heading[l++]=' ';digits(heading+l,r->channel,w);}
+  if(r->mode==TR_MEMORY){memcpy(heading,r->name,9);heading[8]=0;}else if(r->mode!=TR_DIRECT&&r->mode!=TR_AVIA){unsigned w=r->channel>999?4:r->channel>99?3:2;unsigned l=strlen(heading);heading[l++]=' ';digits(heading+l,r->channel,w);}
   unsigned sc=4;while(sc>1&&text_width(heading,sc)>108)sc--;
   text(b,20+(108-text_width(heading,sc))/2,9,heading,sc);
   bool duplex=r->tx_hz&&r->tx_hz!=r->hz;
@@ -176,7 +177,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
  const TrDisplayRow *r=&v->row[i];unsigned y=8+i*18;char slot[]={(char)('A'+i),0};text(b,2,y+4,slot,2);char num[12];
  if(r->mode==TR_MEMORY){text(b,11,y+4,r->name,2);}
  else if(r->mode==TR_DIRECT){text(b,11,y+1,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",1);if(r->hz&&r->hz<1000000000u){digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);text(b,11,y+7,num,2);}else text(b,11,y+7,"---",2);}
- else {text(b,11,y+4,r->mode==TR_RIVER?"PEh":r->mode==TR_AVIA?"ABI":"MOP",2);if(r->channel&&r->channel<=9999)digits(num,r->channel,r->channel>999?4:r->channel>99?3:2);else strcpy(num,"--");text(b,36,y+2,num,r->channel>999?2:3);}
+ else {text(b,11,y+4,r->mode==TR_RIVER?"PEh":r->mode==TR_AVIA?"ABiA":"MOP",2);if(r->channel&&r->channel<=9999)digits(num,r->channel,r->channel>999?4:r->channel>99?3:2);else strcpy(num,"--");text(b,r->mode==TR_AVIA?44:36,y+2,num,r->channel>999?2:3);}
 
  char level[]="S0";level[1]='0'+r->sql_level;text(b,116,y+2,level,1);
  bool tx=v->tx==(int)i,rx=r->enabled&&v->rx==(int)i;
