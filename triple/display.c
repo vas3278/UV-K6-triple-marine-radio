@@ -40,7 +40,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    if(q->mode==TR_DIRECT)strcpy(label,"pv");
    else {label[0]=q->mode==TR_MARINE?'M':q->mode==TR_RIVER?'P':'A';digits(label+1,q->channel,q->channel>99?3:2);}
    text(b,1,y+8,label,1);
-   if(q->enabled&&q->signal&&(v->rx==(int)j||v->menu_blink))for(unsigned h=0;h<(q->strength+6)/7&&h<15;h++)pixel(b,17,y+16-h);
+   if(q->enabled&&q->signal&&(v->rx==(int)j||v->menu_blink))for(unsigned h=0;h<((unsigned)q->strength+6u)/7u&&h<15u;h++)pixel(b,17,y+16-h);
    if(v->tx==(int)j)text(b,7,y+1,"TX",1);
    else if(v->rx==(int)j)text(b,7,y+1,"RX",1);
    else if(!q->enabled)text(b,4,y+1,"OFF",1);
