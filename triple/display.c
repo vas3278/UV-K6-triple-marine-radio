@@ -13,12 +13,24 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
  char status[]="RX 0/3";status[3]=(char)('0'+count);text(b,1,1,status,1);text(b,55,1,v->syl?"SYL":"AUTO",1);
  char sql[]="SQL0";sql[3]=(char)('0'+(v->row[0].sql_level>9?9:v->row[0].sql_level));(void)sql;if(v->notice)text(b,30,1,v->notice==1?"SAVED":"ERR",1);else if(v->locked)text(b,30,1,"LOCK",1);else text(b,30,1,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
  for(unsigned x=114;x<126;x++){pixel(b,x,1);pixel(b,x,6);}for(unsigned y=1;y<=6;y++){pixel(b,114,y);pixel(b,125,y);}pixel(b,126,3);pixel(b,126,4);for(unsigned x=116;x<116+(v->battery>4?4:v->battery)*2u;x++)for(unsigned y=3;y<5;y++)pixel(b,x,y);
- if(v->diagnostic&&!v->menu&&!v->edit&&v->tx<0){
-  char a[12];const char *names[]={"RSSI","NOISE","GLITCH","VOICE"};
-  unsigned raw[]={v->diag_raw.rssi,v->diag_raw.noise,v->diag_raw.glitch,v->diag_raw.voice};
-  text(b,2,9,"V",1);digits(a,v->selected+1,1);text(b,6,9,a,1);text(b,28,9,"RAW",1);text(b,52,9,"NORM",1);text(b,88,9,"CUM",1);
-  for(unsigned j=0;j<4;j++){unsigned y=18+9*j;text(b,0,y,names[j],1);if(v->diag_valid){digits(a,raw[j],5);text(b,28,y,a,1);int32_t n=(int32_t)raw[j]*v->norm_gain[j]/100+v->norm_offset[j];a[0]=n<0?'-':' ';digits(a+1,n<0?-n:n,7);text(b,50,y,a,1);}if(v->diag_count){int32_t c=v->diag_cum[j];a[0]=c<0?'-':' ';digits(a+1,c<0?-c:c,9);text(b,86,y,a,1);}}
-  text(b,2,55,"N",1);digits(a,v->diag_count,2);text(b,8,55,a,1);text(b,22,55,"SQL",1);digits(a,v->row[v->selected].sql_level,1);text(b,36,55,a,1);text(b,46,55,v->diag_valid?"":"STALE",1);text(b,82,55,v->rx==(int)v->selected?"RX":"MUTE",1);return;
+ if(v->diagnostic&&!v->menu&&!v->edit){
+  unsigned i=v->tx>=0?(unsigned)v->tx:v->rx>=0?(unsigned)v->rx:v->selected;
+  if(i>=3)i=v->selected;
+  const TrDisplayRow *r=&v->row[i];char num[12],slot[]={'V','R','S',' ',(char)('A'+i),0};
+  text(b,2,10,slot,2);
+  text(b,88,10,v->tx==(int)i?"TX":v->rx==(int)i?"RX":r->enabled?"WAIT":"OFF",2);
+  if(r->mode==TR_DIRECT){
+   digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
+   text(b,10,27,num,3);
+  }else{
+   text(b,4,30,r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABI",2);
+   if(r->channel){unsigned w=r->channel>999?4:r->channel>99?3:2;digits(num,r->channel,w);text(b,48,23,num,w>3?4:5);}else text(b,48,23,"--",5);
+  }
+  text(b,2,55,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",1);
+  char sql[]="SQL0";sql[3]='0'+r->sql_level;text(b,24,55,sql,1);
+  text(b,48,55,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
+  if(v->rx==(int)i&&r->signal)for(unsigned k=0;k<8;k++)if(r->strength>k*12u)for(unsigned y=0;y<2+k;y++)for(unsigned x=0;x<3;x++)pixel(b,91+k*4+x,62-y);
+  return;
  }
  if(v->menu){
   const char *names[]={"SQL DEFAULT","SQL TYPE","FREQ STEP","AUTO TIME","SYL TIME","TX TIMEOUT","TX POWER","CALIBRATE"};
