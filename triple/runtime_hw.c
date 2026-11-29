@@ -85,14 +85,14 @@ static uint32_t frame[25],frame_seq,frame_last;
 static unsigned frame_pos=sizeof frame;
 static void diag_poll(uint32_t ms){
  if(frame_pos==sizeof frame && ms-frame_last>=50u){
-  frame_last=ms;TrScheduler *r=&runtime.rx;unsigned i=gTriple.selected;
+  frame_last=ms;TrScheduler *r=&runtime.rx;unsigned i=r->trace_slot;
   if(i>=3)i=0;
   TrProbeSample p=r->diag_raw[i];
   frame[0]=0x32524454u;frame[1]=++frame_seq;frame[2]=ms;
   frame[3]=r->hz[i];frame[4]=p.rssi|((uint32_t)p.voice<<16);
   frame[5]=p.noise|((uint32_t)p.glitch<<8)|((uint32_t)r->phase<<16)|((uint32_t)(r->slot+1)<<24);
   frame[6]=i|((uint32_t)gTriple.slot[i].sql<<8)|((uint32_t)gTriple.syl<<16)|((uint32_t)runtime.q[i].open<<17);
-  frame[7]=r->diag_seq[i];frame[8]=r->window.count;
+  frame[7]=r->diag_seq[i];frame[8]=r->trace_count;
   frame[9]=r->diag_ms[i];frame[10]=tr_diag_missed;frame[11]=tr_diag_late;
   frame[12]=r->trace_seq;frame[13]=r->trace_flags|((uint32_t)r->trace_count<<8)|((uint32_t)r->trace_slot<<16);
   memcpy(&frame[14],&r->trace_features,7*sizeof(float));memcpy(&frame[21],r->trace_bg,3*sizeof(float));memcpy(&frame[24],&r->trace_acc,sizeof(float));
@@ -123,7 +123,7 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  const TrState *s=ctx;
  if(owner>=TR_COUNT || tx_on || tx_inhibit())return false;
  const TrSlot *v=&s->slot[owner];
- if(v->mode!=TR_MARINE && v->mode!=TR_RIVER)return false;
+ if(tr_mod(v)==TR_AM)return false;
  const TrProfile *p=&v->profile[v->mode];
  if(!p->tx_allowed || !tr_rx_frequency_valid(p->tx_hz) || TX_freq_check(p->tx_hz/10)!=0)return false;
  if(power>TR_HIGH)return false;
