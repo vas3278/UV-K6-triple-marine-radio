@@ -184,7 +184,7 @@ _Noreturn void TRIPLE_Run(void){
  if(runtime.rx.phase==TR_SETTLE && (oldslot!=runtime.rx.slot||oldphase!=TR_SETTLE) && runtime.rx.slot==0){if(have_a)tr_timing_add(&tr_diag_cycle,t-last_a);last_a=t;have_a=true;}
  if(runtime.rx.phase==TR_IDLE||runtime.rx.phase==TR_MONITOR)have_sample=false;
  /* Independent backlight timers, wrapping monotonic milliseconds. */
- if(key!=KNONE)light_since=ms;
+ if(key!=KNONE || raw!=0u)light_since=ms;
  if(ev==EV_LIGHT){light_manual=true;light_manual_since=ms;}
  if(light_manual&&ms-light_manual_since>=120000u)light_manual=false;
  bool active=light_manual||ms-light_since<20000u;
