@@ -217,11 +217,16 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  tx_on=true;return true;
 }
 static bool tx_active(void *ctx){(void)ctx;return tx_on;}
+static void tx_tone(void *ctx,unsigned hz){
+ (void)ctx;BK4819_EnterTxMute();BK4819_SetAF(BK4819_AF_MUTE);
+ BK4819_WriteRegister(BK4819_REG_70,BK4819_REG_70_ENABLE_TONE1|(66u<<BK4819_REG_70_SHIFT_TONE1_TUNING_GAIN));
+ BK4819_EnableTXLink();BK4819_SetScrambleFrequencyControlWord(hz);BK4819_ExitTxMute();
+}
 static void tx_stop(void *ctx){
  (void)ctx;
  /* Always force PA off, even after a partial start or stale software state. */
  AUDIO_AudioPathOff();
- BK4819_EnterTxMute();BK4819_SetupPowerAmplifier(0,0);
+ BK4819_EnterTxMute();BK4819_SetupPowerAmplifier(0,0);BK4819_WriteRegister(BK4819_REG_70,0);
  BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);
  BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED,false);
  BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
@@ -229,7 +234,7 @@ static void tx_stop(void *ctx){
 }
 static TrKey keymap(KEY_Code_t k){if(k<=KEY_9)return (TrKey)k;switch(k){case KEY_MENU:return KM;case KEY_UP:return KUP;case KEY_DOWN:return KDOWN;case KEY_EXIT:return KEXIT;case KEY_STAR:return KSTAR;case KEY_F:return KF;default:return KNONE;}}
 _Noreturn void TRIPLE_Run(void){
- TRIPLE_InitOnce();store_load();user_load();tr_runtime_init(&runtime);tr_probe_hw_init(&hw,&probe);
+ TRIPLE_InitOnce();store_load();user_load();tr_runtime_init(&runtime);runtime.tx.tone=tx_tone;tr_probe_hw_init(&hw,&probe);
  mute(0,true);BK4819_SetupPowerAmplifier(0,0);BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
  const TrTxIO tx_io={&gTriple,tx_start,tx_active,tx_stop};
  uint32_t battery_ms=0;unsigned battery_index=0;
