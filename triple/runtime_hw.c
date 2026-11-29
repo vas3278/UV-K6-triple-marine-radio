@@ -119,6 +119,7 @@ static bool sample(void *ctx,TrProbeSample *p){(void)ctx;uint32_t t=probe.clock_
  if(ok && runtime.rx.slot>=0 && runtime.rx.slot<3){
   unsigned i=(unsigned)runtime.rx.slot;
   uint8_t af=BK4819_ReadRegister(BK4819_REG_6F)&0x7Fu;
+  runtime.rx.af_current=af;runtime.rx.af_available=true;
   uint32_t epoch=runtime.rx.trace_seq+1u;
   if(af_epoch[i]!=epoch||!af_count[i]){af_epoch[i]=epoch;af_count[i]=0;af_sum[i]=0;af_min[i]=127;af_max[i]=0;}
   af_last[i]=af;if(af<af_min[i])af_min[i]=af;if(af>af_max[i])af_max[i]=af;
