@@ -98,8 +98,8 @@ void tr_sched_tick(TrScheduler *r,TrState *s,TrSquelch q[3],const TrRxIO *io,uin
   bool carrier=(r->trace_flags&8u)!=0;
   if(!r->tone_match){
    if(r->phase==TR_ACTIVE){stop(r,q,io,ms);return;}
-   if(carrier&&!r->tone_wait){r->tone_wait=true;r->tone_since=us;}
-   if(r->tone_wait&&carrier&&us-r->tone_since<650000u){begin(r,us);return;}
+   if(pass&&!r->tone_wait){r->tone_wait=true;r->tone_since=us;}
+   if(r->tone_wait&&carrier&&us-r->tone_since<150000u){begin(r,us);return;}
    pass=false;
   }
  }
