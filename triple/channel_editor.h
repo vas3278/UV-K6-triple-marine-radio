@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <string.h>
 typedef struct { char name[9]; uint32_t rx_hz,tx_hz; uint8_t mod,rx_type,tx_type,rx_code,tx_code,roger; } TrUserChannel;
-typedef struct { TrUserChannel draft; uint8_t item,stage,pos,symbol; char field[9]; bool creating; uint8_t value,type,code; } TrChannelEditor;
+typedef struct { TrUserChannel draft; uint8_t item,stage,pos,symbol; char field[9]; bool creating,tx_edited; uint8_t value,type,code; } TrChannelEditor;
 static inline void tr_ce_begin(TrChannelEditor *e,uint32_t hz,uint8_t mod){
  memset(e,0,sizeof *e);memcpy(e->draft.name,"CH001",6);e->draft.rx_hz=e->draft.tx_hz=hz;e->draft.mod=mod;e->creating=true;
 }
@@ -59,7 +59,7 @@ static inline void tr_ce_exit(TrChannelEditor *e){
  if(e->stage==2){e->stage=1;return;}
  if(e->stage==1&&e->item<=2){
  if(e->item==0){memcpy(e->draft.name,e->field,9);for(int i=7;i>=0&&e->draft.name[i]==' ';i--)e->draft.name[i]=0;}
- else{uint32_t n=tr_ce_frequency(e,false);if(e->item==1){if(e->creating&&e->draft.tx_hz==e->draft.rx_hz)e->draft.tx_hz=n;e->draft.rx_hz=n;}else e->draft.tx_hz=n;}
+ else{uint32_t n=tr_ce_frequency(e,false);if(e->item==1){if(e->creating&&!e->tx_edited)e->draft.tx_hz=n;e->draft.rx_hz=n;}else {e->draft.tx_hz=n;e->tx_edited=true;}}
  }
  e->stage=0;
 }
