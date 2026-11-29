@@ -10,7 +10,8 @@ bool tr_user_select(TrState *s,unsigned slot,unsigned index){
 bool tr_user_save(TrState *s,unsigned index,const TrUserChannel *ch){
  if(!ch||index>=TR_USER_MAX||index>s->user_count||s->tx_owner>=0||ch->mod>TR_AM)return false;
  s->users[index]=*ch;if(index==s->user_count)s->user_count++;
- for(unsigned i=0;i<TR_COUNT;i++)if(s->slot[i].mode==TR_MEMORY&&s->slot[i].user_index==index)tr_user_select(s,i,index);
+ for(unsigned i=0;i<TR_COUNT;i++)if(s->slot[i].mode==TR_MEMORY&&s->slot[i].user_index==index){bool enabled=s->slot[i].rx_enabled;uint8_t sql=s->slot[i].sql;tr_user_select(s,i,index);s->slot[i].rx_enabled=enabled;s->slot[i].sql=sql;}
+ if(s->slot[s->selected].mode==TR_MEMORY&&s->slot[s->selected].user_index==index)return true;
  return tr_user_select(s,s->selected,index);
 }
 void tr_user_sort(TrState *s){
