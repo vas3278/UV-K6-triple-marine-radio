@@ -9,7 +9,7 @@ static bool commit_frequency(TrControls *c,TrState *s){
 }
 int tr_controls_ptt_down(TrControls *c,TrState *s,unsigned slot){
  if(slot>=TR_COUNT||s->tx_owner>=0)return -1;
- c->channel_open=false;c->menu=0;c->menu_edit=false;c->submenu=0;
+ c->channel_open=false;c->channel_list=false;c->channel_delete=false;c->menu=0;c->menu_edit=false;c->submenu=0;
  if(c->edit==2 && slot==s->selected){
   /* Include a digit still held when PTT arrives before its release. */
   if(c->held<=K9&&!c->fired&&c->n<8){c->digits=c->digits*10+(unsigned)c->held;c->n++;c->fired=true;}
@@ -22,8 +22,16 @@ static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
  if(s->tx_owner>=0){c->edit=0;return EV_NONE;}
  if(k==KF&&longpress){c->f_pending=false;c->locked=!c->locked;return EV_NONE;}
  if(c->locked)return EV_NONE;
- if(c->channel_open){TrChannelEditor *e=&c->channel_editor;if(k==KUP||k==KDOWN)tr_ce_arrow(e,k==KUP?1:-1);else if(!longpress){if(k<=K9)tr_ce_digit(e,k);else if(k==KM){if(e->item==7&&e->stage&&e->value){unsigned index=e->creating?s->user_count:s->slot[s->selected].user_index;if(!tr_user_save(s,index,&e->draft))return EV_ERROR;c->channel_open=false;c->menu=0;return EV_SAVE;}tr_ce_m(e);}else if(k==KEXIT){if(e->stage)tr_ce_exit(e);else c->channel_open=false;}}return EV_NONE;}
- if(c->menu==9&&k==KM&&!longpress){TrSlot *v=&s->slot[s->selected];tr_ce_begin(&c->channel_editor,v->profile[v->mode].rx_hz,tr_mod(v));c->channel_open=true;return EV_NONE;}
+ if(c->channel_open){TrChannelEditor *e=&c->channel_editor;if(k==KUP||k==KDOWN)tr_ce_arrow(e,k==KUP?1:-1);else if(!longpress){if(k<=K9)tr_ce_digit(e,k);else if(k==KM){if(e->item==7&&e->stage&&e->value){unsigned index=e->creating?s->user_count:c->channel_list?c->channel_cursor-1:s->slot[s->selected].user_index;if(!tr_user_save(s,index,&e->draft))return EV_ERROR;c->channel_open=false;c->channel_list=false;c->menu=0;return EV_SAVE;}tr_ce_m(e);}else if(k==KEXIT){if(e->stage)tr_ce_exit(e);else c->channel_open=false;}}return EV_NONE;}
+ if(c->channel_list){
+ if(c->channel_delete){if(k==KEXIT&&!longpress)c->channel_delete=false;else if(k==KM&&!longpress){unsigned idx=c->channel_cursor-1; if(idx<s->user_count){for(unsigned i=idx;i+1<s->user_count;i++)s->users[i]=s->users[i+1];s->user_count--;for(unsigned i=0;i<TR_COUNT;i++){TrSlot *v=&s->slot[i];if(v->mode==TR_MEMORY){if(!s->user_count)v->mode=TR_MARINE;else tr_user_select(s,i,v->user_index>idx?v->user_index-1:v->user_index<s->user_count?v->user_index:0);}}}c->channel_delete=false;c->channel_cursor=0;return EV_SAVE;}return EV_NONE;}
+ if(k==KUP||k==KDOWN)c->channel_cursor=(c->channel_cursor+s->user_count+1+(k==KUP?-1:1))%(s->user_count+1);
+ else if(k==KEXIT&&!longpress)c->channel_list=false;
+ else if(k==KSTAR&&!longpress&&c->channel_cursor)c->channel_delete=true;
+ else if(k==KM&&!longpress){TrSlot *v=&s->slot[s->selected];tr_ce_begin(&c->channel_editor,v->profile[v->mode].rx_hz,tr_mod(v));if(c->channel_cursor){c->channel_editor.draft=s->users[c->channel_cursor-1];c->channel_editor.creating=false;}c->channel_open=true;}
+ return EV_NONE;
+ }
+ if(c->menu==9&&k==KM&&!longpress){c->channel_list=true;c->channel_cursor=0;return EV_NONE;}
  if(c->menu){
   static const uint32_t steps[]={2500,5000,6250,10000,12500,25000,50000,100000};
   if(c->menu==10){if(k==KEXIT&&!longpress){if(c->menu_edit)c->menu_edit=false;else if(c->submenu)c->submenu=0;else c->menu=0;}else if(k==KM&&!longpress){if(!c->submenu)c->submenu=1;else if(!c->menu_edit){c->menu_value=c->submenu==1?s->telemetry:s->baud_index;c->menu_edit=true;}else{if(c->submenu==1)s->telemetry=c->menu_value!=0;else s->baud_index=c->menu_value;c->menu_edit=false;return EV_SAVE;}}else if(k==KUP||k==KDOWN){if(c->menu_edit){int n=c->submenu==1?2:6;c->menu_value=(c->menu_value+n+(k==KUP?1:-1))%n;}else if(c->submenu)c->submenu=3-c->submenu;else c->menu=k==KUP?9:1;}return EV_NONE;}
