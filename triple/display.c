@@ -52,6 +52,14 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   }
   idx[0]='1'+e->item;idx[1]='/';idx[2]='8';idx[3]=0;text(b,2,57,idx,1);text(b,25,57,e->stage?"M OK EXIT":"UP/DN M EDIT EXIT",1);return;
  }
+ if(v->channel_list){
+  const char *name=v->channel_cursor?v->list_name:"NEW";
+  const char *title=v->channel_delete?"DELETE?":v->channel_cursor?"EDIT CHANNEL":"CREATE";
+  text(b,(128-strlen(title)*8)/2,11,title,2);
+  unsigned len=strlen(name);text(b,(128-len*12)/2,29,name,3);
+  char idx[6];digits(idx,v->channel_cursor,2);idx[2]='/';digits(idx+3,v->user_count,2);text(b,2,57,idx,1);
+  text(b,32,57,v->channel_delete?"M YES EXIT NO":"M OPEN * DEL EXIT",1);return;
+ }
  if(v->diagnostic&&!v->menu&&!v->edit){
   unsigned i=v->tx>=0?(unsigned)v->tx:v->rx>=0?(unsigned)v->rx:v->selected;
   if(i>=3)i=v->selected;
