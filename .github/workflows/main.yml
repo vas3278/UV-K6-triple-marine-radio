@@ -1,4 +1,4 @@
-name: Triple v0.3.0 RX-TX
+name: Triple EXP037 repeater
 on:
   push:
     branches: [main, 'test/**']
@@ -25,6 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           arm-none-eabi-gcc --version
+          python3 -m py_compile tools/tdr4_collect.py
           make host-test 2>&1 | tee test.log
           make clean
           make -j2 2>&1 | tee build.log
@@ -33,7 +34,7 @@ jobs:
           cp f4hwn artifacts/firmware.elf
           cp f4hwn.map artifacts/firmware.map
           cp f4hwn.bin artifacts/firmware.bin
-          cp f4hwn.packed.bin artifacts/UVK6_v0.3.0_RX_TX.packed.bin
+          cp f4hwn.packed.bin artifacts/UVK6_REPEATER_EXP_037.packed.bin
           (cd artifacts && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v5
         if: always()
