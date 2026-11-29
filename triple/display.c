@@ -179,14 +179,21 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
  const TrDisplayRow *r=&v->row[i];unsigned y=8+i*18;char slot[]={(char)('A'+i),0};text(b,2,y+2,slot,1);char num[12];
  if(r->mode==TR_MEMORY){text(b,11,y+4,r->name,2);}
  else if(r->mode==TR_DIRECT){text(b,11,y+1,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",1);if(r->hz&&r->hz<1000000000u){digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);text(b,11,y+7,num,2);}else text(b,11,y+7,"---",2);}
- else {text(b,11,y+4,r->mode==TR_RIVER?"PEh":r->mode==TR_AVIA?"ABiA":"MOP",2);if(r->channel&&r->channel<=9999)digits(num,r->channel,r->channel>999?4:r->channel>99?3:2);else strcpy(num,"--");text(b,r->mode==TR_AVIA?44:36,y+2,num,r->channel>999?2:3);}
+ else {text(b,11,y+4,r->mode==TR_RIVER?"PEh":r->mode==TR_AVIA?"ABiA":"MOP",2);
+ unsigned x=r->mode==TR_AVIA?44:36;
+ if(v->edit==1&&v->selected==i){
+  unsigned count=v->n>4?4:v->n,scale=count>=4?2:3,pitch=4*scale;
+  digits(num,v->digits,count);text(b,x,y+2,num,scale);
+  if(count<4&&x+count*pitch+6<85)for(unsigned k=0;k<7;k++)pixel(b,x+count*pitch+k,y+16);
+ }else{if(r->channel&&r->channel<=9999)digits(num,r->channel,r->channel>999?4:r->channel>99?3:2);else strcpy(num,"--");text(b,x,y+2,num,r->channel>999?2:3);}
+ }
 
  char level[]="S0";level[1]='0'+r->sql_level;text(b,116,y+2,level,1);
  bool tx=v->tx==(int)i,rx=r->enabled&&v->rx==(int)i;
  if(r->enabled&&r->signal&&!rx&&!tx){if(v->menu_blink)text(b,85,y+2,r->tone_pending?"C":"SIG",1);}
  if(r->enabled&&r->strength&&!tx)for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)for(unsigned dx=0;dx<2;dx++)pixel(b,103+k*3+dx,y+15-h);
  if(tx)text(b,87,y+10,"TX",1);else if(rx){text(b,87,y+10,"RX",1);}else {if(!r->enabled)text(b,87,y+2,"OFF",1);if(!r->signal&&r->age>=0&&r->age<60){char age[]="RX 00m";age[3]=(char)('0'+r->age/10);age[4]=(char)('0'+r->age%10);text(b,85,y+10,age,1);}}
- if(v->edit&&v->selected==i){
+ if(v->edit&&v->selected==i&&(v->edit==2||r->mode==TR_MEMORY)){
   for(unsigned yy=y+1;yy<y+17;yy++)for(unsigned x=1;x<127;x++)b[yy/8][x]&=(uint8_t)~(1u<<(yy%8));
   text(b,3,y+2,v->edit==2?"FREQ":"CH",1);
   unsigned n=v->n>8?8:v->n;digits(num,v->digits,n);num[n]='-';num[n+1]=0;text(b,3,y+7,num,2);text(b,85,y+2,"M OK",1);text(b,85,y+10,"EXIT",1);
