@@ -215,12 +215,15 @@ static void led_tick(uint32_t ms){
  if(!gTriple.led_mode){led_set(0);return;}
  if(runtime.rx.phase==TR_ACTIVE||runtime.rx.phase==TR_MONITOR||runtime.rx.phase==TR_ZERO){led_set(1);return;}
  if(gTriple.led_mode==1){led_set(0);return;}
- unsigned i=(ms%4000u)/1000u,t=ms%1000u;
+ unsigned span=(unsigned)gTriple.led_cycle*250u,pulse=gTriple.led_pulse,small=pulse*7u/3u;
+ unsigned i=(ms%(span*4u))/span,t=ms%span;
+ unsigned yellow=span*3u/5u;if(small*2u+pulse>yellow)small=(yellow-pulse)/2u;
+ unsigned second=yellow+small;if(second+pulse>span)second=span-pulse;
  uint8_t state=0;
  if(i<3&&gTriple.slot[i].rx_enabled&&runtime.q[i].signal&&ms-runtime.q[i].last_signal_ms<1000u){
-  if(t/140u<=i&&t%140u<60u)state=1;
-  else if(t>=600u&&t<660u)state=3;
-  else if(t>=740u&&t<800u&&runtime.rx.tone_blocked[i])state=3;
+  if(t/small<=i&&t%small<pulse)state=1;
+  else if(t>=yellow&&t<yellow+pulse)state=3;
+  else if(t>=second&&t<second+pulse&&runtime.rx.tone_blocked[i])state=3;
  }
  led_set(state);
 }
@@ -309,7 +312,7 @@ _Noreturn void TRIPLE_Run(void){
  if(gTriple.signal_light&&!tx_on)for(unsigned i=0;i<3;i++)if(gTriple.slot[i].rx_enabled&&runtime.q[i].signal&&ms-runtime.q[i].last_signal_ms<1000u)light_since=ms;
  if(ev==EV_LIGHT){light_manual=true;light_manual_since=ms;}
  if(light_manual&&ms-light_manual_since>=120000u)light_manual=false;
- bool active=light_manual||ms-light_since<20000u;
+ bool active=light_manual||ms-light_since<(uint32_t)gTriple.light_time*1000u;
  uint8_t target=active?8:0;
  gBacklightCountdown_500ms=0;
  if(BACKLIGHT_GetBrightness()!=target)BACKLIGHT_SetBrightness(target);
