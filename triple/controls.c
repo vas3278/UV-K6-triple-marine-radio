@@ -24,7 +24,7 @@ static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
  if(c->locked)return EV_NONE;
  if(c->channel_open){TrChannelEditor *e=&c->channel_editor;if(k==KUP||k==KDOWN)tr_ce_arrow(e,k==KUP?1:-1);else if(!longpress){if(k<=K9)tr_ce_digit(e,k);else if(k==KM){if(e->item==7&&e->stage&&e->value){unsigned index=e->creating?s->user_count:c->channel_list?c->channel_cursor-1:s->slot[s->selected].user_index;if(!tr_user_save(s,index,&e->draft))return EV_ERROR;c->channel_open=false;c->channel_list=false;c->menu=0;return EV_SAVE;}tr_ce_m(e);}else if(k==KEXIT){if(e->stage)tr_ce_exit(e);else c->channel_open=false;}}return EV_NONE;}
  if(c->channel_list){
- if(c->channel_delete){if(k==KEXIT&&!longpress)c->channel_delete=false;else if(k==KM&&!longpress){unsigned idx=c->channel_cursor-1; if(idx<s->user_count){for(unsigned i=idx;i+1<s->user_count;i++)s->users[i]=s->users[i+1];s->user_count--;for(unsigned i=0;i<TR_COUNT;i++){TrSlot *v=&s->slot[i];if(v->mode==TR_MEMORY){if(!s->user_count)v->mode=TR_MARINE;else tr_user_select(s,i,v->user_index>idx?v->user_index-1:v->user_index<s->user_count?v->user_index:0);}}}c->channel_delete=false;c->channel_cursor=0;return EV_SAVE;}return EV_NONE;}
+ if(c->channel_delete){if(k==KEXIT&&!longpress)c->channel_delete=false;else if(k==KM&&!longpress){unsigned idx=c->channel_cursor-1; tr_user_delete(s,idx);c->channel_delete=false;c->channel_cursor=0;return EV_SAVE;}return EV_NONE;}
  if(k==KUP||k==KDOWN)c->channel_cursor=(c->channel_cursor+s->user_count+1+(k==KUP?-1:1))%(s->user_count+1);
  else if(k==KEXIT&&!longpress)c->channel_list=false;
  else if(k==KSTAR&&!longpress&&c->channel_cursor)c->channel_delete=true;
