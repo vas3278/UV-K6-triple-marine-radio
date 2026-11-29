@@ -103,7 +103,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    else {label[0]=q->mode==TR_MARINE?'M':q->mode==TR_RIVER?'P':'A';digits(label+1,q->channel,q->channel>99?3:2);}
    if(strlen(label)>3)label[3]=0;
    text(b,1,y+8,label,1);
-   if(q->enabled&&q->signal&&(v->rx==(int)j||v->menu_blink))for(unsigned h=0;h<((unsigned)q->strength+6u)/7u&&h<15u;h++)pixel(b,17,y+16-h);
+   if(q->enabled&&q->signal)for(unsigned h=0;h<((unsigned)q->strength+6u)/7u&&h<15u;h++)pixel(b,17,y+16-h);
    if(v->tx==(int)j)text(b,7,y+1,"TX",1);
    else if(v->rx==(int)j)text(b,7,y+1,"RX",1);
    else if(!q->enabled)text(b,4,y+1,"OFF",1);
@@ -174,15 +174,16 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   return;
  }
  for(unsigned i=0;i<3;i++){
- const TrDisplayRow *r=&v->row[i];unsigned y=8+i*18;char slot[]={(char)('A'+i),0};text(b,2,y+4,slot,2);char num[12];
+ const TrDisplayRow *r=&v->row[i];unsigned y=8+i*18;char slot[]={(char)('A'+i),0};text(b,2,y+2,slot,1);char num[12];
  if(r->mode==TR_MEMORY){text(b,11,y+4,r->name,2);}
  else if(r->mode==TR_DIRECT){text(b,11,y+1,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",1);if(r->hz&&r->hz<1000000000u){digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);text(b,11,y+7,num,2);}else text(b,11,y+7,"---",2);}
  else {text(b,11,y+4,r->mode==TR_RIVER?"PEh":r->mode==TR_AVIA?"ABiA":"MOP",2);if(r->channel&&r->channel<=9999)digits(num,r->channel,r->channel>999?4:r->channel>99?3:2);else strcpy(num,"--");text(b,r->mode==TR_AVIA?44:36,y+2,num,r->channel>999?2:3);}
 
  char level[]="S0";level[1]='0'+r->sql_level;text(b,116,y+2,level,1);
  bool tx=v->tx==(int)i,rx=r->enabled&&v->rx==(int)i;
- if(r->enabled&&r->signal&&!rx&&!tx&&v->menu_blink){text(b,85,y+2,r->tone_pending?"C":"SIG",1);for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,99+k*2,y+6-h);}
- if(tx)text(b,87,y+10,"TX",1);else if(rx){text(b,87,y+10,"RX",1);if(r->signal)for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,103+k*3,y+14-h);}else {if(!r->enabled)text(b,87,y+2,"OFF",1);if(r->age>=0&&r->age<60){char age[]="RX 00m";age[3]=(char)('0'+r->age/10);age[4]=(char)('0'+r->age%10);text(b,85,y+10,age,1);}}
+ if(r->enabled&&r->signal&&!rx&&!tx){if(v->menu_blink)text(b,85,y+2,r->tone_pending?"C":"SIG",1);}
+ if(r->enabled&&r->signal&&!tx)for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)for(unsigned dx=0;dx<2;dx++)pixel(b,103+k*3+dx,y+15-h);
+ if(tx)text(b,87,y+10,"TX",1);else if(rx){text(b,87,y+10,"RX",1);}else {if(!r->enabled)text(b,87,y+2,"OFF",1);if(!r->signal&&r->age>=0&&r->age<60){char age[]="RX 00m";age[3]=(char)('0'+r->age/10);age[4]=(char)('0'+r->age%10);text(b,85,y+10,age,1);}}
  if(v->edit&&v->selected==i){
   for(unsigned yy=y+1;yy<y+17;yy++)for(unsigned x=1;x<127;x++)b[yy/8][x]&=(uint8_t)~(1u<<(yy%8));
   text(b,3,y+2,v->edit==2?"FREQ":"CH",1);
