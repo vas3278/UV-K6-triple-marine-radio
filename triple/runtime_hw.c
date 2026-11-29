@@ -214,6 +214,7 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  const TrProfile *p=&v->profile[v->mode];
  if(!p->tx_allowed || !tr_rx_frequency_valid(p->tx_hz) || TX_freq_check(p->tx_hz/10)!=0)return false;
  if(power>TR_HIGH)return false;
+ if(v->mode==TR_RIVER&&power<TR_HIGH)power=(TrPower)(power+1);
  memset(&tx_vfo,0,sizeof tx_vfo);
  tx_vfo.pRX=&tx_vfo.freq_config_RX;tx_vfo.pTX=&tx_vfo.freq_config_TX;
  tx_vfo.pRX->Frequency=p->rx_hz/10;tx_vfo.pTX->Frequency=p->tx_hz/10;
