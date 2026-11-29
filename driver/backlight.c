@@ -161,6 +161,7 @@ static uint8_t currentBrightness;
 
 void BACKLIGHT_SetBrightness(uint8_t brigtness)
 {
+    if (brigtness > 10) brigtness = 10;
     currentBrightness = brigtness;
     PWM_PLUS0_CH0_COMP = value[brigtness] * 4;
     //PWM_PLUS0_CH0_COMP = (1 << brigtness) - 1;
