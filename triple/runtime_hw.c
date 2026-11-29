@@ -170,7 +170,7 @@ _Noreturn void TRIPLE_Run(void){
  mute(0,true);BK4819_SetupPowerAmplifier(0,0);BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
  const TrTxIO tx_io={&gTriple,tx_start,tx_active,tx_stop};
  uint32_t battery_ms=0;unsigned battery_index=0;
- const TrRxIO io={mute,tune,sample,0,carrier};uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool lit=false,light_manual=false,light_fired=false;uint32_t light_since=0,light_manual_since=0,light_press=0;TrKey light_key=KNONE;unsigned page=8;
+ const TrRxIO io={mute,tune,sample,0,carrier};uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool light_manual=false;uint32_t light_since=0,light_manual_since=0;unsigned page=8;
  for(;;){uint32_t us=probe.clock_us(probe.ctx);uint32_t delta=us-last;last=us;ms+=delta/1000;rem+=delta%1000;ms+=rem/1000;rem%=1000;
  if(us-keys>=5000u){keys=us;TrKey k=keymap(KEYBOARD_PollTriple(&raw));if(k!=candidate){candidate=k;key_since=ms;}else if(ms-key_since>=20u)key=candidate;}
  int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;uint32_t t=probe.clock_us(probe.ctx);
@@ -184,12 +184,13 @@ _Noreturn void TRIPLE_Run(void){
  if(runtime.rx.phase==TR_SETTLE && (oldslot!=runtime.rx.slot||oldphase!=TR_SETTLE) && runtime.rx.slot==0){if(have_a)tr_timing_add(&tr_diag_cycle,t-last_a);last_a=t;have_a=true;}
  if(runtime.rx.phase==TR_IDLE||runtime.rx.phase==TR_MONITOR)have_sample=false;
  /* Independent backlight timers, wrapping monotonic milliseconds. */
- if(key!=light_key){light_key=key;light_press=ms;light_fired=false;if(key!=KNONE)light_since=ms;}
  if(key!=KNONE)light_since=ms;
- if(key==KF&&!light_fired&&ms-light_press>=600u){light_fired=true;light_manual=!light_manual;light_manual_since=ms;}
+ if(ev==EV_LIGHT){light_manual=true;light_manual_since=ms;}
  if(light_manual&&ms-light_manual_since>=120000u)light_manual=false;
  bool active=light_manual||ms-light_since<20000u;
- if(active!=lit){lit=active;BACKLIGHT_SetBrightness(lit?5:0);}
+ uint8_t target=active?8:0;
+ gBacklightCountdown_500ms=0;
+ if(BACKLIGHT_GetBrightness()!=target)BACKLIGHT_SetBrightness(target);
  if(runtime.rx.phase==TR_IDLE || runtime.rx.phase==TR_ZERO || runtime.rx.phase==TR_MONITOR || (runtime.rx.phase==TR_ACTIVE && (uint32_t)(t-runtime.rx.window.start)<500u) || (runtime.rx.phase==TR_SETTLE && us-runtime.rx.since<2000u)){
  if(page==8 && ms-draw>=100u){draw=ms;TrDisplayView v;tr_runtime_view(&runtime,&gTriple,ms,gBatteryDisplayLevel,&v);tr_display_split(gStatusLine,gFrameBuffer,&v);page=0;}
  if(page<8){uint32_t lcd_start=probe.clock_us(probe.ctx);if(page==0)ST7565_BlitStatusLine();else ST7565_BlitLine(page-1);page++;tr_timing_add(&tr_diag_lcd,probe.clock_us(probe.ctx)-lcd_start); }
