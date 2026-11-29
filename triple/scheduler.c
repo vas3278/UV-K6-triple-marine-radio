@@ -12,19 +12,23 @@ static const TrSlowModel model={
 static bool model_open(TrScheduler *r,unsigned i,unsigned level,bool syl,uint32_t us){
  unsigned n=r->window.count;
  TrModelBackground *bg=&r->background[i];
+ r->trace_bg[0]=bg->r;r->trace_bg[1]=bg->n;r->trace_bg[2]=bg->k;
  if(!bg->valid){
+  r->trace_flags|=2;
   float rr=0,nn=0,vv=0;
   for(unsigned j=0;j<n;j++){rr+=r->model_samples[j].r;nn+=r->model_samples[j].n;vv+=r->model_samples[j].v;}
   bg->r=rr/n;bg->n=fmaxf(nn/n,1);float ratio=vv/n/bg->n;bg->k=ratio*ratio;bg->valid=true;return false;
  }
  TrFastFeatures f;
  if(!tr_model_features(r->model_samples,n,bg,r->model_scratch,&f))return false;
+ r->trace_flags|=4;r->trace_features=f;
  float noise=bg->n*powf(10.f,-f.n/10.f);
  float dt=r->slow[i].valid?(us-r->model_time[i])*1e-6f:.075f;
  r->model_time[i]=us;
  float features[15];tr_slow7_features(&r->slow[i],f,noise,bg->k,dt,features);
  bool fast=tr_fast_model(f,level);
  bool slow=tr_slow_model(&r->slow[i].decision,&model,features,f,level,fast,expf(-dt/.15f));
+ r->trace_flags|=(fast?8:0)|(slow?16:0);r->trace_acc=r->slow[i].decision.accumulator;
  return fast||(syl&&slow);
 }
 void tr_sched_init(TrScheduler *r){memset(r,0,sizeof *r);r->slot=-1;}
@@ -72,7 +76,9 @@ void tr_sched_tick(TrScheduler *r,TrState *s,TrSquelch q[3],const TrRxIO *io,uin
  bool valid=r->window.count>=5&&tr_detector_push(d,&r->window,false);
  unsigned level=s->slot[i].sql;
  /* SQL zero bypasses scoring, but never the sample watchdog. */
+ r->trace_seq++;r->trace_slot=i;r->trace_count=r->window.count;r->trace_flags=valid?1:0;r->trace_features=(TrFastFeatures){0};r->trace_acc=0;
  bool pass=valid&&model_open(r,(unsigned)i,level?level:3,s->syl,us);
+ if(pass)r->trace_flags|=32;
  if(pass){a->hang=false;if(r->phase!=TR_ACTIVE){a->open=true;r->phase=TR_ACTIVE;io->mute(io->ctx,false);}}
  else if(r->phase==TR_ACTIVE){if(!a->hang){a->hang=true;a->hang_since=ms;}if(ms-a->hang_since>= (s->syl?s->syl_hang_ms:s->auto_hang_ms)){stop(r,q,io,ms);return;}}
  else {r->scanned|=1u<<i;stop(r,q,io,ms);return;}
