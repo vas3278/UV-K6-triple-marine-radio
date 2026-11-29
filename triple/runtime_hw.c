@@ -153,12 +153,25 @@ static bool tune(void *ctx,uint32_t hz,TrMod mod){
  uint32_t t=probe.clock_us(probe.ctx);
  configure_rx(mod);
  bool ok=probe.tune_rx(probe.ctx,hz);
+ unsigned i=runtime.rx.slot;
+ unsigned type=i<3?runtime.rx.tone_type[i]:0,code=i<3?runtime.rx.tone_code[i]:0;
+ BK4819_WriteRegister(BK4819_REG_3F,0);
+ if(type==1&&code<50){BK4819_SetCTCSSFrequency(CTCSS_Options[code]);BK4819_WriteRegister(BK4819_REG_3F,BK4819_REG_3F_CTCSS_FOUND|BK4819_REG_3F_CTCSS_LOST);}
+ else if(type>=2&&type<=3&&code<104){BK4819_SetCDCSSCodeWord(DCS_GetGolayCodeWord((DCS_CodeType_t)type,code));BK4819_WriteRegister(BK4819_REG_3F,BK4819_REG_3F_CDCSS_FOUND|BK4819_REG_3F_CDCSS_LOST);}
+ BK4819_WriteRegister(BK4819_REG_02,0);
  if(!ok)rx_config_valid=false;
  tr_timing_add(&tr_diag_tune,probe.clock_us(probe.ctx)-t);
  have_sample=false;return ok;
 }
 static bool sample(void *ctx,TrProbeSample *p){(void)ctx;uint32_t t=probe.clock_us(probe.ctx);if(have_sample){uint32_t gap=t-last_sample;tr_timing_add(&tr_diag_gap,gap);if(gap>1000u)tr_diag_late++;if(gap>=2000u)tr_diag_missed+=gap/1000u-1u;}last_sample=t;have_sample=true;bool ok=probe.read(probe.ctx,p);
  if(ok && runtime.rx.slot>=0 && runtime.rx.slot<3){
+  unsigned type=runtime.rx.tone_type[runtime.rx.slot];
+  if(type&&(BK4819_ReadRegister(BK4819_REG_0C)&1u)){
+   BK4819_WriteRegister(BK4819_REG_02,0);
+   uint16_t flags=BK4819_ReadRegister(BK4819_REG_02);
+   if(flags&(type==1?BK4819_REG_02_CTCSS_FOUND:BK4819_REG_02_CDCSS_FOUND))runtime.rx.tone_match=true;
+   if(flags&(type==1?BK4819_REG_02_CTCSS_LOST:BK4819_REG_02_CDCSS_LOST))runtime.rx.tone_match=false;
+  }
   uint8_t af=BK4819_ReadRegister(BK4819_REG_6F)&0x7Fu;
   runtime.rx.af_current=af;runtime.rx.af_available=true;
 
