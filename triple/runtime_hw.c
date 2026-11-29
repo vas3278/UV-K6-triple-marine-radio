@@ -29,8 +29,6 @@ static TrRuntime runtime;
 static TrProbeHw hw;
 static TrProbeIO probe;
 /* AF diagnostic only; keep legacy VOX and detector unchanged. */
-static uint8_t af_last[3],af_min[3],af_max[3];
-static uint32_t af_sum[3],af_count[3],af_epoch[3];
 
 /* Reserved legacy user-channel records 0..7; never calibration.
  * Explicit save only: long EXIT while outside menu/edit. */
@@ -99,8 +97,8 @@ static void diag_poll(uint32_t ms){
   frame[9]=r->diag_ms[i];frame[10]=tr_diag_missed;frame[11]=tr_diag_late;
   frame[12]=r->trace_seq;frame[13]=r->trace_flags|((uint32_t)r->trace_count<<8)|((uint32_t)r->trace_slot<<16);
   memcpy(&frame[14],&r->trace_features,7*sizeof(float));memcpy(&frame[21],r->trace_bg,3*sizeof(float));memcpy(&frame[24],&r->trace_acc,sizeof(float));
-  frame[25]=af_last[i]|((uint32_t)af_min[i]<<8)|((uint32_t)af_max[i]<<16);
-  frame[26]=af_sum[i];frame[27]=af_count[i];frame[28]=af_epoch[i];
+  frame[25]=r->trace_af_last|((uint32_t)r->trace_af_lo<<8)|((uint32_t)r->trace_af_hi<<16);
+  frame[26]=r->trace_af_total;frame[27]=r->trace_af_samples;frame[28]=r->trace_seq;
   frame_pos=0;
  }
  if(frame_pos<sizeof frame && !(UART1->IF & UART_IF_TXFIFO_FULL_MASK))UART1->TDR=((const uint8_t*)frame)[frame_pos++];
@@ -117,13 +115,9 @@ static bool tune(void *ctx,uint32_t hz,TrMod mod){
 }
 static bool sample(void *ctx,TrProbeSample *p){(void)ctx;uint32_t t=probe.clock_us(probe.ctx);if(have_sample){uint32_t gap=t-last_sample;tr_timing_add(&tr_diag_gap,gap);if(gap>1000u)tr_diag_late++;if(gap>=2000u)tr_diag_missed+=gap/1000u-1u;}last_sample=t;have_sample=true;bool ok=probe.read(probe.ctx,p);
  if(ok && runtime.rx.slot>=0 && runtime.rx.slot<3){
-  unsigned i=(unsigned)runtime.rx.slot;
   uint8_t af=BK4819_ReadRegister(BK4819_REG_6F)&0x7Fu;
   runtime.rx.af_current=af;runtime.rx.af_available=true;
-  uint32_t epoch=runtime.rx.trace_seq+1u;
-  if(af_epoch[i]!=epoch||!af_count[i]){af_epoch[i]=epoch;af_count[i]=0;af_sum[i]=0;af_min[i]=127;af_max[i]=0;}
-  af_last[i]=af;if(af<af_min[i])af_min[i]=af;if(af>af_max[i])af_max[i]=af;
-  if(af_count[i]<65535u){af_count[i]++;af_sum[i]+=af;}
+
  }
  tr_timing_add(&tr_diag_read,probe.clock_us(probe.ctx)-t);return ok;}
 /* Experimental absolute RSSI threshold, not calibrated. */
