@@ -53,6 +53,15 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
  for(unsigned page=0;page<8;page++){memset(b[page],0,128);} unsigned count=0; for(unsigned i=0;i<3;i++)count+=v->row[i].enabled;
  char status[]="0/3";status[0]=(char)('0'+count);text(b,1,1,status,1);text(b,60,1,v->syl?"SYL":"AUTO",1);
  char sql[]="SQL0";sql[3]=(char)('0'+(v->row[0].sql_level>9?9:v->row[0].sql_level));(void)sql;if(v->notice)text(b,30,1,v->notice==1?"SAVED":"ERR",1);else if(v->locked)text(b,30,1,"LOCK",1);else text(b,27,1,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
+ if(!v->menu&&!v->channel_open&&!v->channel_list&&!v->notice&&!v->locked){
+  unsigned i=v->selected;for(unsigned j=0;j<3;j++)if(v->row[j].tone_pending&&v->row[j].signal){i=j;break;}
+  const TrDisplayRow *r=&v->row[i];if(r->rx_type&&r->tone_pending&&r->signal){
+   char code[7];bool ok=false;
+   if(r->rx_type==1&&r->rx_code<50){unsigned n=tr_ctcss_values[r->rx_code];digits(code,n/10,3);code[3]='.';code[4]='0'+n%10;code[5]=0;ok=true;}
+   else if(r->rx_type>=2&&r->rx_type<=3&&r->rx_code<104){unsigned n=tr_dcs_values[r->rx_code];code[0]='D';code[1]='0'+((n>>6)&7);code[2]='0'+((n>>3)&7);code[3]='0'+(n&7);code[4]=r->rx_type==2?'N':'I';code[5]=0;ok=true;}
+   if(ok){memset(b[0]+82,0,31);text(b,83,1,code,1);}
+  }
+ }
  for(unsigned x=114;x<126;x++){pixel(b,x,1);pixel(b,x,6);}for(unsigned y=1;y<=6;y++){pixel(b,114,y);pixel(b,125,y);}pixel(b,126,3);pixel(b,126,4);for(unsigned x=116;x<116+(v->battery>4?4:v->battery)*2u;x++)for(unsigned y=3;y<5;y++)pixel(b,x,y);
  if(v->channel_open){
   const TrChannelEditor *e=&v->channel_editor;
@@ -105,6 +114,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    if(v->tx==(int)j)text(b,7,y+1,"TX",1);
    else if(v->rx==(int)j)text(b,7,y+1,"RX",1);
    else if(!q->enabled)text(b,4,y+1,"OFF",1);
+   else if(q->tone_pending&&q->signal)text(b,8,y+1,"C",1);
    else if(j==v->selected)for(unsigned x=6;x<15;x++)pixel(b,x,y+3);
    if((v->tx==(int)j&&v->menu_blink)||v->rx==(int)j)for(unsigned yy=y;yy<y+17;yy++)for(unsigned x=0;x<19;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
    for(unsigned x=0;x<19;x++)pixel(b,x,y+17);
@@ -161,7 +171,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
 
  char level[]="S0";level[1]='0'+r->sql_level;text(b,116,y+2,level,1);
  bool tx=v->tx==(int)i,rx=r->enabled&&v->rx==(int)i;
- if(r->enabled&&r->signal&&!rx&&!tx&&v->menu_blink){text(b,85,y+2,"SIG",1);for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,99+k*2,y+6-h);}
+ if(r->enabled&&r->signal&&!rx&&!tx&&v->menu_blink){text(b,85,y+2,r->tone_pending?"C":"SIG",1);for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,99+k*2,y+6-h);}
  if(tx)text(b,87,y+10,"TX",1);else if(rx){text(b,87,y+10,"RX",1);if(r->signal)for(unsigned k=0;k<4;k++)if(r->strength>k*25u)for(unsigned h=0;h<2+k;h++)pixel(b,103+k*3,y+14-h);}else {if(!r->enabled)text(b,87,y+2,"OFF",1);if(r->age>=0&&r->age<60){char age[]="RX 00m";age[3]=(char)('0'+r->age/10);age[4]=(char)('0'+r->age%10);text(b,85,y+10,age,1);}}
  if(v->edit&&v->selected==i){
   for(unsigned yy=y+1;yy<y+17;yy++)for(unsigned x=1;x<127;x++)b[yy/8][x]&=(uint8_t)~(1u<<(yy%8));
@@ -176,5 +186,5 @@ void tr_display(uint8_t b[8][128],const TrDisplayView *v){uint8_t *pages[8];for(
 void tr_display_split(uint8_t status[128],uint8_t frame[7][128],const TrDisplayView *v){uint8_t *pages[8]={status};for(unsigned i=1;i<8;i++)pages[i]=frame[i-1];render(pages,v);}
 void tr_display_view(TrDisplayView *v,const TrState *s,const TrSquelch q[3],uint32_t now,int rx,int tx,unsigned battery){
  memset(v,0,sizeof *v);v->telemetry=s->telemetry;v->baud_index=s->baud_index;v->selected=s->selected;v->sql_default=s->sql_level;v->auto_zero_s=s->auto_zero_s;v->syl_zero_s=s->syl_zero_s;v->syl=s->syl;v->power=s->power;v->rx=rx;v->tx=tx;v->battery=battery>4?4:battery;
- for(unsigned i=0;i<3;i++){const TrSlot *a=&s->slot[i];TrDisplayRow *r=&v->row[i];r->mode=a->mode;r->mod=tr_mod(a);if(a->mode==TR_MEMORY){memcpy(r->name,a->user.name,9);r->rx_type=a->user.rx_type;r->tx_type=a->user.tx_type;r->roger=a->user.roger;}r->channel=a->mode<3&&a->channel[a->mode]<s->plans[a->mode].count?s->plans[a->mode].entries[a->channel[a->mode]].number:0;r->hz=a->profile[a->mode].rx_hz;r->tx_hz=a->profile[a->mode].tx_hz;r->sql_level=a->sql;r->enabled=a->rx_enabled;r->age=tr_sq_age(&q[i],now);r->signal=q[i].signal&&now-q[i].last_signal_ms<3000u;r->strength=q[i].strength;}
+ for(unsigned i=0;i<3;i++){const TrSlot *a=&s->slot[i];TrDisplayRow *r=&v->row[i];r->mode=a->mode;r->mod=tr_mod(a);if(a->mode==TR_MEMORY){memcpy(r->name,a->user.name,9);r->rx_type=a->user.rx_type;r->rx_code=a->user.rx_code;r->tx_type=a->user.tx_type;r->roger=a->user.roger;}r->channel=a->mode<3&&a->channel[a->mode]<s->plans[a->mode].count?s->plans[a->mode].entries[a->channel[a->mode]].number:0;r->hz=a->profile[a->mode].rx_hz;r->tx_hz=a->profile[a->mode].tx_hz;r->sql_level=a->sql;r->enabled=a->rx_enabled;r->age=tr_sq_age(&q[i],now);r->signal=q[i].signal&&now-q[i].last_signal_ms<3000u;r->strength=q[i].strength;}
 }
