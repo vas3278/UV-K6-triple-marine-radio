@@ -36,6 +36,7 @@ static bool model_open(TrScheduler *r,unsigned i,unsigned level,bool syl,uint32_
   unsigned threshold=level+1u;
   if(!r->speech_valid[i] || us-r->speech_time[i]>700000u || dr>4u)r->speech_hits[i]=0;
   else if(delta>=threshold || (unsigned)(r->af_hi-r->af_lo)>=threshold){
+   if(r->speech_hits[i]>=2 && (int32_t)(r->speech_until[i]-us)<=0)r->speech_hits[i]=0;
    if(r->speech_hits[i]<2)r->speech_hits[i]++;
    if(r->speech_hits[i]>=2)r->speech_until[i]=us+800000u;
   }
@@ -90,6 +91,7 @@ void tr_sched_tick(TrScheduler *r,TrState *s,TrSquelch q[3],const TrRxIO *io,uin
  bool valid=r->window.count>=5&&tr_detector_push(d,&r->window,false);
  unsigned level=s->slot[i].sql;
  /* SQL zero bypasses scoring, but never the sample watchdog. */
+ r->trace_af_total=r->af_total;r->trace_af_samples=r->af_samples;r->trace_af_lo=r->af_samples?r->af_lo:0;r->trace_af_hi=r->af_hi;r->trace_af_last=r->af_current;
  r->trace_seq++;r->trace_slot=i;r->trace_count=r->window.count;r->trace_flags=valid?1:0;r->trace_features=(TrFastFeatures){0};r->trace_acc=0;
  bool pass=valid&&model_open(r,(unsigned)i,level?level:3,s->syl,us);
  if(pass)r->trace_flags|=32;
