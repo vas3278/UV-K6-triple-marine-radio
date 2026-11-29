@@ -12,7 +12,7 @@ static inline void tr_store_encode(uint8_t b[64],const TrState *s,uint32_t seq){
  tr_store_put(b+12,4,s->slot[0].step_hz);
  tr_store_put(b+16,2,s->settle_ms);tr_store_put(b+18,2,s->window_ms);
  tr_store_put(b+20,2,s->auto_hang_ms);tr_store_put(b+22,2,s->syl_hang_ms);
- for(unsigned i=0;i<3;i++){const TrSlot *v=&s->slot[i];uint8_t *p=b+24+i*12;p[0]=v->mode;p[1]=v->last_ship;p[2]=v->direct_mod;p[3]=v->rx_enabled;for(unsigned j=0;j<3;j++)p[4+j]=(uint8_t)v->channel[j];tr_store_put(p+8,4,v->profile[TR_DIRECT].rx_hz);}
+ for(unsigned i=0;i<3;i++){const TrSlot *v=&s->slot[i];uint8_t *p=b+24+i*12;p[0]=v->mode==TR_MEMORY?v->last_ship:v->mode;p[1]=v->last_ship;p[2]=v->direct_mod;p[3]=v->rx_enabled;for(unsigned j=0;j<3;j++)p[4+j]=(uint8_t)v->channel[j];tr_store_put(p+8,4,v->profile[TR_DIRECT].rx_hz);}
  b[31]=(uint8_t)s->tot_s;b[43]=s->syl_settle_ms;b[55]=s->syl_window_ms; /* zero timers encoded in unused high bits of channel bytes */
  b[28]|=(s->auto_zero_s&1u)<<7;b[29]|=(s->auto_zero_s&2u)<<6;b[30]|=(s->auto_zero_s&4u)<<5;b[40]|=(s->auto_zero_s&8u)<<4;b[41]|=(s->auto_zero_s&16u)<<3;b[42]|=(s->auto_zero_s&32u)<<2;
  b[52]|=(s->syl_zero_s&1u)<<7;b[53]|=(s->syl_zero_s&2u)<<6;b[54]|=(s->syl_zero_s&4u)<<5;b[24]|=(s->syl_zero_s&56u)<<2;
