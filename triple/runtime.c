@@ -18,6 +18,7 @@ TrEvent tr_runtime_tick_tx(TrRuntime *r,TrState *s,const TrRxIO *rx,const TrTxIO
  tr_sched_tick(&r->rx,s,r->q,rx,us,ms,r->monitor,busy);
  r->tx.tot_s=s->tot_s;
  tr_tx_tick(&r->tx,tx,request,s->power,inhibit||raw>7,ms);
+ if(r->keys.diagnostic && r->tx.phase==TX_ACTIVE && r->tx.owner>=0 && r->tx.owner<TR_COUNT)s->selected=(uint8_t)r->tx.owner;
  if(r->tx.phase==TX_FAULT){tr_ptt_tick(&r->ptt,&r->keys,s,0xff,true);}
  if(busy)return EV_NONE;
  if(r->key_release_required){
