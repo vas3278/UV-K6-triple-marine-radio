@@ -212,7 +212,9 @@ static void led_set(uint8_t state){
 }
 static void led_tick(uint32_t ms){
  if(tx_on){led_set(2);return;}
+ if(!gTriple.led_mode){led_set(0);return;}
  if(runtime.rx.phase==TR_ACTIVE||runtime.rx.phase==TR_MONITOR||runtime.rx.phase==TR_ZERO){led_set(1);return;}
+ if(gTriple.led_mode==1){led_set(0);return;}
  unsigned i=(ms%4000u)/1000u,t=ms%1000u;
  uint8_t state=0;
  if(i<3&&gTriple.slot[i].rx_enabled&&runtime.q[i].signal&&ms-runtime.q[i].last_signal_ms<1000u){
@@ -304,6 +306,7 @@ _Noreturn void TRIPLE_Run(void){
  if(runtime.rx.phase==TR_IDLE||runtime.rx.phase==TR_MONITOR)have_sample=false;
  /* Independent backlight timers, wrapping monotonic milliseconds. */
  if(key!=KNONE || raw!=0u)light_since=ms;
+ if(gTriple.signal_light&&!tx_on)for(unsigned i=0;i<3;i++)if(gTriple.slot[i].rx_enabled&&runtime.q[i].signal&&ms-runtime.q[i].last_signal_ms<1000u)light_since=ms;
  if(ev==EV_LIGHT){light_manual=true;light_manual_since=ms;}
  if(light_manual&&ms-light_manual_since>=120000u)light_manual=false;
  bool active=light_manual||ms-light_since<20000u;
