@@ -13,12 +13,6 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
  char status[]="RX 0/3";status[3]=(char)('0'+count);text(b,1,1,status,1);text(b,55,1,v->syl?"SYL":"AUTO",1);
  char sql[]="SQL0";sql[3]=(char)('0'+(v->row[0].sql_level>9?9:v->row[0].sql_level));(void)sql;if(v->notice)text(b,30,1,v->notice==1?"SAVED":"ERR",1);else if(v->locked)text(b,30,1,"LOCK",1);else text(b,30,1,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
  for(unsigned x=114;x<126;x++){pixel(b,x,1);pixel(b,x,6);}for(unsigned y=1;y<=6;y++){pixel(b,114,y);pixel(b,125,y);}pixel(b,126,3);pixel(b,126,4);for(unsigned x=116;x<116+(v->battery>4?4:v->battery)*2u;x++)for(unsigned y=3;y<5;y++)pixel(b,x,y);
- if(v->menu==8){
-  text(b,2,9,"NORM GAIN / OFFSET",1);
-  const char *names[]={"R","N","G","V"};char a[8],z[8];
-  for(unsigned j=0;j<4;j++){unsigned y=19+10*j;text(b,2,y,names[j],1);digits(a,v->norm_gain[j],4);text(b,20,y,a,1);int o=v->norm_offset[j];z[0]=o<0?'-':' ';digits(z+1,o<0?-o:o,4);text(b,65,y,z,1);unsigned x=v->norm_item%2?65:20;if(v->norm_item/2==j)for(unsigned k=x;k<x+20;k++)pixel(b,k,y+6);}
-  text(b,2,59,"1-8 UP/DOWN EXIT",1);return;
- }
  if(v->diagnostic&&!v->menu&&!v->edit&&v->tx<0){
   char a[12];const char *names[]={"RSSI","NOISE","GLITCH","VOICE"};
   unsigned raw[]={v->diag_raw.rssi,v->diag_raw.noise,v->diag_raw.glitch,v->diag_raw.voice};
@@ -27,11 +21,33 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   text(b,2,55,"N",1);digits(a,v->diag_count,2);text(b,8,55,a,1);text(b,22,55,"SQL",1);digits(a,v->row[v->selected].sql_level,1);text(b,36,55,a,1);text(b,46,55,v->diag_valid?"":"STALE",1);text(b,82,55,v->rx==(int)v->selected?"RX":"MUTE",1);return;
  }
  if(v->menu){
-  char val[8];
-  if(v->submenu){bool syl=v->menu==5;text(b,2,10,syl?"SYL TIME":"AUTO TIME",2);const char *names[]={"1 SETTLE","2 WINDOW","3 HANG","4 ZERO TIME"};unsigned values[]={syl?v->syl_settle_ms:v->settle_ms,syl?v->syl_window_ms:v->window_ms,syl?v->syl_hang_ms:v->auto_hang_ms,syl?v->syl_zero_s:v->auto_zero_s};for(unsigned i=0;i<4;i++){unsigned y=23+i*8;text(b,2,y,names[i],1);digits(val,values[i],4);text(b,78,y,val,1);text(b,98,y,i==3?"S":"mS",1);if(i==3&&!values[i])text(b,78,y,"OFF",1);if(v->submenu==i+1)for(unsigned x=0;x<128;x++)pixel(b,x,y-1);}text(b,2,57,"1-4 UP/DOWN EXIT",1);return;}
-  const char *names[]={"1 SQL","2 TYPE","3 STEP","4 AUTO TIME","5 SYL TIME","6 TOT","7 TX POWER"};
-  for(unsigned i=0;i<7;i++){unsigned y=9+i*8;text(b,2,y,names[i],1);if(v->menu==i+1)for(unsigned x=0;x<128;x++)pixel(b,x,y-1);}
-  digits(val,v->sql_default,1);text(b,82,9,val,1);text(b,82,17,v->syl?"SYL":"AUTO",1);digits(val,v->step_hz,6);text(b,82,25,val,1);text(b,82,33,"M",1);text(b,82,41,"M",1);digits(val,v->tot_s,3);text(b,82,49,val,1);text(b,82,57,"8 NORM",1);return;
+  const char *names[]={"SQL DEFAULT","SQL TYPE","FREQ STEP","AUTO TIME","SYL TIME","TX TIMEOUT","TX POWER","CALIBRATE"};
+  const char *times[]={"SETTLE","WINDOW","HANG","ZERO TIME"};
+  const char *norms[]={"RSSI GAIN","RSSI OFFSET","NOISE GAIN","NOISE OFFSET","GLITCH GAIN","GLITCH OFFSET","VOICE GAIN","VOICE OFFSET"};
+  const char *name=names[v->menu-1],*value=0;char buf[16],idx[8];int32_t n=0;unsigned width=1;
+  bool timing=v->menu==4||v->menu==5,syl=v->menu==5;
+  if(v->submenu && timing){name=times[v->submenu-1];unsigned values[]={syl?v->syl_settle_ms:v->settle_ms,syl?v->syl_window_ms:v->window_ms,syl?v->syl_hang_ms:v->auto_hang_ms,syl?v->syl_zero_s:v->auto_zero_s};n=values[v->submenu-1];width=4;}
+  else if(v->submenu&&v->menu==8){name=norms[v->norm_item];n=v->norm_item%2?v->norm_offset[v->norm_item/2]:v->norm_gain[v->norm_item/2];width=4;}
+  else if(timing||v->menu==8)value="OPEN";
+  else if(v->menu==1)n=v->sql_default;
+  else if(v->menu==2)n=v->syl;
+  else if(v->menu==3){static const uint32_t steps[]={2500,5000,6250,10000,12500,25000,50000,100000};while(n<7&&steps[n]!=v->step_hz)n++;width=6;}
+  else if(v->menu==6){n=v->tot_s;width=3;}
+  else if(v->menu==7)n=v->default_power;
+  if(v->menu_edit)n=v->menu_value;
+  if(!v->submenu&&v->menu==2)value=n?"SYL":"AUTO";
+  if(!v->submenu&&v->menu==7)value=n==2?"HIGH":n==1?"MID":"LOW";
+  if(!v->submenu&&v->menu==3){static const uint32_t steps[]={2500,5000,6250,10000,12500,25000,50000,100000};n=steps[n>=0&&n<8?n:0];}
+  if(!value){unsigned neg=n<0;unsigned mag=neg?-n:n;while(width>1&&mag<10u){width--; } /* trim below using decimal length */
+   width=1;for(unsigned z=mag;z>=10;z/=10)width++;if(neg)buf[0]='-';digits(buf+neg,mag,width);value=buf;}
+  unsigned len=strlen(name);text(b,(128-len*8)/2,12,name,2);
+  len=strlen(value);unsigned scale=len<=8?3:2;unsigned x=(128-len*4*scale)/2;
+  if(!v->menu_edit||!v->menu_blink)text(b,x,29,value,scale);
+  if(v->menu_edit){for(unsigned x0=8;x0<120;x0++){pixel(b,x0,25);pixel(b,x0,46);}for(unsigned y=25;y<=46;y++){pixel(b,8,y);pixel(b,119,y);}}
+  else if(v->submenu&&timing)text(b,104,46,v->submenu==4?"S":"MS",1);
+  digits(idx,v->submenu?v->submenu:v->menu,2);idx[2]='/';digits(idx+3,v->submenu?(timing?4:8):8,2);
+  text(b,2,57,idx,1);text(b,30,57,v->menu_edit?"M OK  EXIT CANCEL":"UP/DN  M EDIT  EXIT",1);
+  return;
  }
  for(unsigned i=0;i<3;i++){
  const TrDisplayRow *r=&v->row[i];unsigned y=8+i*18;char slot[]={(char)('A'+i),0};text(b,2,y+4,slot,2);char num[12];
