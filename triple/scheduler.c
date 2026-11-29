@@ -4,11 +4,6 @@
 #define WINDOW_US 10000u
 #define SAMPLE_US 1000u
 #define WATCHDOG_US 30000u
-/* RU-trained reference model, provisional for bench calibration. */
-static const TrSlowModel model={
- {5.692622f,3.149204f,.054361f,2.668770f,.683113f,.579516f,1.480813f,.726580f,.525453f,1.020953f,1.090697f,.238424f,.330507f,.305052f,.274451f},
- {6.745597f,3.813711f,.049493f,.982098f,.334175f,.462634f,1.912794f,1.184620f,.406007f,.611362f,1.297440f,.221377f,.248036f,.265843f,.216503f},
- {.758314f,-2.636795f,-2.556375f,-.803295f,2.182193f,.750575f,-2.043757f,-.528761f,.184288f,.668361f,-1.776527f,-.278960f,.391728f,.010804f,-.471065f},-.364167f};
 static bool model_open(TrScheduler *r,unsigned i,unsigned level,bool syl,uint32_t us){
  unsigned n=r->window.count;
  TrModelBackground *bg=&r->background[i];
@@ -22,20 +17,33 @@ static bool model_open(TrScheduler *r,unsigned i,unsigned level,bool syl,uint32_
  TrFastFeatures f;
  if(!tr_model_features(r->model_samples,n,bg,r->model_scratch,&f))return false;
  r->trace_flags|=4;r->trace_features=f;
- float noise=bg->n*powf(10.f,-f.n/10.f);
- float dt=r->slow[i].valid?(us-r->model_time[i])*1e-6f:.075f;
+ /* Raw-unit carrier score: RSSI dominates, noise/glitch only support it. */
+ float noise=(float)r->window.noise_sum/n;
+ float rr=(float)r->window.rssi_sum/n;
+ float dt=r->model_time[i]?(us-r->model_time[i])*1e-6f:.075f;
  r->model_time[i]=us;
- float features[15];tr_slow7_features(&r->slow[i],f,noise,bg->k,dt,features);
- bool fast=tr_fast_model(f,level);
- /* Experimental raw-unit carrier evidence; legacy model remains available in AUTO. */
- bool legacy=tr_slow_model(&r->slow[i].decision,&model,features,f,level,fast,expf(-dt/.15f));
- float score=.4f*f.r/8.f+.4f*f.n/1.f+.2f*(70.f-f.g)/15.f;
- float e=fmaxf(0.f,r->exp_acc[i]*expf(-dt/.6f)+fminf(score,8.f)-1.2f);
- r->exp_acc[i]=fminf(e,30.f);
- bool slow=syl?(e>=1.5f+.5f*level):legacy;
- if(syl && e<.5f && f.r<5.f && fabsf(f.n)<1.f){bg->r+=.025f*f.r;bg->n+=.025f*(noise-bg->n);}
- r->trace_flags|=(fast?8:0)|(slow?16:0);r->trace_acc=syl?r->exp_acc[i]:r->slow[i].decision.accumulator;
- return fast||(syl&&slow);
+ float score=f.r/8.f+fmaxf(0.f,f.n)*.25f+fmaxf(0.f,70.f-f.g)/100.f;
+ float decay=fmaxf(0.f,1.f-dt/.35f);
+ float e=fmaxf(0.f,r->exp_acc[i]*decay+fminf(score,8.f)-1.5f);
+ r->exp_acc[i]=fminf(e,12.f);
+ bool carrier=f.r>= (r->phase==TR_ACTIVE?5.f:8.f+2.f*level) && e>= (r->phase==TR_ACTIVE?1.f:1.5f+.5f*level);
+ if(!carrier && e<.5f && fabsf(f.r)<8.f){bg->r+=.025f*f.r;bg->n+=.025f*(noise-bg->n);}
+ bool speech=false;
+ if(r->af_available && r->af_samples && carrier){
+  unsigned af=r->af_total/r->af_samples, rs=(unsigned)rr;
+  unsigned delta=af>r->speech_prev[i]?af-r->speech_prev[i]:r->speech_prev[i]-af;
+  unsigned dr=rs>r->speech_rssi[i]?rs-r->speech_rssi[i]:r->speech_rssi[i]-rs;
+  unsigned threshold=level+1u;
+  if(!r->speech_valid[i] || us-r->speech_time[i]>700000u || dr>4u)r->speech_hits[i]=0;
+  else if(delta>=threshold || (unsigned)(r->af_hi-r->af_lo)>=threshold){
+   if(r->speech_hits[i]<2)r->speech_hits[i]++;
+   if(r->speech_hits[i]>=2)r->speech_until[i]=us+800000u;
+  }
+  r->speech_valid[i]=true;r->speech_prev[i]=af;r->speech_rssi[i]=rs;r->speech_time[i]=us;
+  speech=r->speech_hits[i]>=2 && (int32_t)(r->speech_until[i]-us)>0;
+ }else {r->speech_valid[i]=false;r->speech_hits[i]=0;r->speech_until[i]=0;}
+ r->trace_flags|=(carrier?8:0)|(speech?16:0);r->trace_acc=r->exp_acc[i];
+ return carrier && (!syl || speech || !r->af_available);
 }
 void tr_sched_init(TrScheduler *r){memset(r,0,sizeof *r);r->slot=-1;}
 static void clear_history(TrScheduler *r,TrSquelch q[3],bool keep_env){
@@ -44,7 +52,7 @@ static void clear_history(TrScheduler *r,TrSquelch q[3],bool keep_env){
   tr_detector_reset(&r->detector[i],r->hz[i]);
   if(keep_env)r->detector[i].env=env;
   else r->background[i].valid=false;
-  tr_slow7_reset(&r->slow[i]);r->exp_acc[i]=0;
+  tr_slow7_reset(&r->slow[i]);r->exp_acc[i]=0;r->model_time[i]=0;r->speech_valid[i]=false;r->speech_hits[i]=0;r->speech_until[i]=0;
   q[i].signal=false;q[i].strength=0;q[i].pending=false;
   if(!keep_env)q[i].floor_valid=false;
   r->diag_seq[i]=0;
@@ -52,7 +60,7 @@ static void clear_history(TrScheduler *r,TrSquelch q[3],bool keep_env){
  r->scanned=0;r->zero_pending=false;r->history_dirty=false;
 }
 static void stop(TrScheduler *r,TrSquelch q[3],const TrRxIO *io,uint32_t ms){if(r->phase==TR_ACTIVE||r->phase==TR_MONITOR||r->phase==TR_ZERO)r->history_dirty=true;io->mute(io->ctx,true);if(r->slot>=0)tr_sq_leave(&q[r->slot],ms);r->slot=-1;r->phase=TR_IDLE;r->zero_pending=false;}
-static void begin(TrScheduler *r,uint32_t us){tr_window_begin(&r->window,r->hz[r->slot],us);r->next=us;r->previous=0;}
+static void begin(TrScheduler *r,uint32_t us){tr_window_begin(&r->window,r->hz[r->slot],us);r->next=us;r->previous=0;r->af_total=0;r->af_samples=0;r->af_lo=127;r->af_hi=0;}
 void tr_sched_tick(TrScheduler *r,TrState *s,TrSquelch q[3],const TrRxIO *io,uint32_t us,uint32_t ms,int monitor,bool tx_request){
  if(!r->norm_valid||memcmp(r->norm_gain,s->norm_gain,sizeof r->norm_gain)||memcmp(r->norm_offset,s->norm_offset,sizeof r->norm_offset)){
   if(r->slot>=0)stop(r,q,io,ms);
@@ -63,7 +71,7 @@ void tr_sched_tick(TrScheduler *r,TrState *s,TrSquelch q[3],const TrRxIO *io,uin
  }
  for(unsigned i=0;i<3;i++){
   TrSlot *v=&s->slot[i];unsigned m=v->mode;TrProfile *p=&v->profile[m];unsigned ch=m<3?v->channel[m]:0;
-  if(r->hz[i]!=p->rx_hz||r->mode[i]!=m||r->channel[i]!=ch||r->mod[i]!=tr_mod(v)){if(r->slot==(int)i)stop(r,q,io,ms);tr_sq_reset(&q[i]);tr_detector_reset(&r->detector[i],p->rx_hz);r->background[i].valid=false;tr_slow7_reset(&r->slow[i]);r->exp_acc[i]=0;r->diag_seq[i]=0;r->hz[i]=p->rx_hz;r->mode[i]=m;r->channel[i]=ch;r->mod[i]=tr_mod(v);}
+  if(r->hz[i]!=p->rx_hz||r->mode[i]!=m||r->channel[i]!=ch||r->mod[i]!=tr_mod(v)){if(r->slot==(int)i)stop(r,q,io,ms);tr_sq_reset(&q[i]);tr_detector_reset(&r->detector[i],p->rx_hz);r->background[i].valid=false;tr_slow7_reset(&r->slow[i]);r->exp_acc[i]=0;r->model_time[i]=0;r->speech_valid[i]=false;r->speech_hits[i]=0;r->speech_until[i]=0;r->diag_seq[i]=0;r->hz[i]=p->rx_hz;r->mode[i]=m;r->channel[i]=ch;r->mod[i]=tr_mod(v);}
   if(!v->rx_enabled){if(r->slot==(int)i&&monitor!=(int)i)stop(r,q,io,ms);tr_sq_disable(&q[i],ms);}tr_sq_expire(&q[i],ms);
  }
  if(tx_request||s->tx_owner>=0){r->history_dirty=true;if(r->slot>=0)stop(r,q,io,ms);return;}
@@ -77,7 +85,7 @@ void tr_sched_tick(TrScheduler *r,TrState *s,TrSquelch q[3],const TrRxIO *io,uin
  if(r->phase==TR_MONITOR||r->phase==TR_ZERO){if((int32_t)(us-r->next)>=0){TrProbeSample p;r->next=us+SAMPLE_US;if(io->sample(io->ctx,&p)){r->diag_raw[r->slot]=p;r->diag_ms[r->slot]=ms;r->diag_seq[r->slot]++;}}return;}
  int i=r->slot;TrSquelch *a=&q[i];TrDetector *d=&r->detector[i];
  if(us-r->last_good>=WATCHDOG_US){stop(r,q,io,ms);return;}
- if((int32_t)(us-r->next)>=0){TrProbeSample p;r->next=us+SAMPLE_US;if(io->sample(io->ctx,&p)&&tr_window_add(&r->window,p,us,&r->previous)){r->model_samples[r->window.count-1]=tr_normalize(p,r->norm_gain,r->norm_offset);r->last_good=us;r->diag_raw[i]=p;r->diag_ms[i]=ms;r->diag_seq[i]++;uint8_t strength=0;if(io->carrier&&io->carrier(io->ctx,&p,&strength)){a->signal=true;a->last_signal_ms=ms;a->strength=strength;}}}
+ if((int32_t)(us-r->next)>=0){TrProbeSample p;r->next=us+SAMPLE_US;if(io->sample(io->ctx,&p)&&tr_window_add(&r->window,p,us,&r->previous)){if(r->af_available){unsigned af=r->af_current;r->af_total+=af;r->af_samples++;if(af<r->af_lo)r->af_lo=af;if(af>r->af_hi)r->af_hi=af;}r->model_samples[r->window.count-1]=tr_normalize(p,r->norm_gain,r->norm_offset);r->last_good=us;r->diag_raw[i]=p;r->diag_ms[i]=ms;r->diag_seq[i]++;uint8_t strength=0;if(io->carrier&&io->carrier(io->ctx,&p,&strength)){a->signal=true;a->last_signal_ms=ms;a->strength=strength;}}}
  if(us-r->window.start<(uint32_t)(s->syl?s->syl_window_ms:s->window_ms)*1000u)return;
  bool valid=r->window.count>=5&&tr_detector_push(d,&r->window,false);
  unsigned level=s->slot[i].sql;
