@@ -19,6 +19,7 @@
 #include "timing.h"
 #ifdef ENABLE_UART
 #include "bsp/dp32g030/uart.h"
+#include "bsp/dp32g030/syscon.h"
 #endif
 /* Debugger-readable counters; no blocking UART output. */
 volatile TrTiming tr_diag_tune,tr_diag_read,tr_diag_gap,tr_diag_tick,tr_diag_lcd,tr_diag_cycle;
@@ -84,6 +85,17 @@ static void configure_rx(TrMod mod){
 #ifdef ENABLE_UART
 static uint32_t frame[29],frame_seq,frame_last;
 static unsigned frame_pos=sizeof frame;
+static uint8_t applied_baud=255;
+static void diag_config(void){
+ if(applied_baud==gTriple.baud_index)return;
+ uint32_t delta=SYSCON_RC_FREQ_DELTA;
+ uint32_t f=(delta&SYSCON_RC_FREQ_DELTA_RCHF_DELTA_MASK)>>SYSCON_RC_FREQ_DELTA_RCHF_DELTA_SHIFT;
+ f=(delta&SYSCON_RC_FREQ_DELTA_RCHF_SIG_MASK)?48000000u+f:48000000u-f;
+ UART1->CTRL &= ~UART_CTRL_UARTEN_MASK;
+ UART1->BAUD=f/tr_uart_baud(gTriple.baud_index);
+ UART1->CTRL |= UART_CTRL_UARTEN_BITS_ENABLE;
+ applied_baud=gTriple.baud_index;frame_pos=sizeof frame;
+}
 static void diag_poll(uint32_t ms){
  if(frame_pos==sizeof frame && ms-frame_last>=50u){
   frame_last=ms;TrScheduler *r=&runtime.rx;unsigned i=r->trace_slot;
@@ -179,7 +191,7 @@ _Noreturn void TRIPLE_Run(void){
  if(ev==EV_SAVE){mute(0,true);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);runtime.notice=store_save()?1:2;runtime.notice_since=ms;}
  tr_timing_add(&tr_diag_tick,probe.clock_us(probe.ctx)-t);
 #ifdef ENABLE_UART
- diag_poll(ms);
+ if(gTriple.telemetry){diag_config();diag_poll(ms);}else{frame_pos=sizeof frame;}
 #endif
  if(runtime.rx.phase==TR_SETTLE && (oldslot!=runtime.rx.slot||oldphase!=TR_SETTLE) && runtime.rx.slot==0){if(have_a)tr_timing_add(&tr_diag_cycle,t-last_a);last_a=t;have_a=true;}
  if(runtime.rx.phase==TR_IDLE||runtime.rx.phase==TR_MONITOR)have_sample=false;
