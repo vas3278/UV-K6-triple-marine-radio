@@ -4,7 +4,7 @@
 static const struct {char c; uint8_t r[5];} glyphs[]={
 {'0',{7,5,5,5,7}},{'1',{2,6,2,2,7}},{'2',{7,1,7,4,7}},{'3',{7,1,7,1,7}},{'4',{5,5,7,1,1}},{'5',{7,4,7,1,7}},{'6',{7,4,7,5,7}},{'7',{7,1,2,2,2}},{'8',{7,5,7,5,7}},{'9',{7,5,7,1,7}},
 {'A',{2,5,7,5,5}},{'B',{6,5,6,5,6}},{'C',{7,4,4,4,7}},{'M',{5,7,5,5,5}},{'O',{7,5,5,5,7}},{'P',{6,5,6,4,4}},{'E',{7,4,6,4,7}},{'h',{5,5,7,1,1}},{'p',{7,5,5,5,5}},{'v',{6,5,6,5,6}},
-{'H',{5,5,7,5,5}},{'D',{6,5,5,5,6}},{'N',{5,7,5,7,5}},{'W',{5,5,7,7,5}},{'I',{7,2,2,2,7}},{'G',{7,4,5,5,7}},{'R',{6,5,6,5,5}},{'X',{5,5,2,5,5}},{'T',{7,2,2,2,2}},{'S',{7,4,7,1,7}},{'Q',{7,5,5,7,1}},{'L',{4,4,4,4,7}},{'K',{5,5,6,5,5}},{'Z',{7,1,2,4,7}},{'V',{5,5,5,5,2}},{'Y',{5,5,2,2,2}},{'U',{5,5,5,5,7}},{'F',{7,4,6,4,4}},{'m',{0,7,7,5,5}},{'.',{0,0,0,0,2}},{'/',{1,1,2,4,4}},{'-',{0,0,7,0,0}}};
+{'H',{5,5,7,5,5}},{'D',{6,5,5,5,6}},{'N',{5,7,5,7,5}},{'W',{5,5,7,7,5}},{'I',{7,2,2,2,7}},{'G',{7,4,5,5,7}},{'R',{6,5,6,5,5}},{'X',{5,5,2,5,5}},{'T',{7,2,2,2,2}},{'S',{7,4,7,1,7}},{'Q',{7,5,5,7,1}},{'L',{4,4,4,4,7}},{'K',{5,5,6,5,5}},{'Z',{7,1,2,4,7}},{'V',{5,5,5,5,2}},{'Y',{5,5,2,2,2}},{'U',{5,5,5,5,7}},{'F',{7,4,6,4,4}},{'m',{0,7,7,5,5}},{'.',{0,0,0,0,2}},{'/',{1,1,2,4,4}},{'+',{0,2,7,2,0}},{'-',{0,0,7,0,0}}};
 static void pixel(uint8_t *b[8],unsigned x,unsigned y){if(x<128&&y<64)b[y/8][x]|=(uint8_t)(1u<<(y%8));}
 /* Compact 4x6 face: distinct diagonal N, central V of M, and W. */
 static void text(uint8_t *b[8],unsigned x,unsigned y,const char *s,unsigned scale){
@@ -57,7 +57,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   text(b,20,32,num,3);
   text(b,22,53,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",2);
   char sql[]="S0";sql[1]='0'+r->sql_level;text(b,53,53,sql,2);
-  text(b,75,53,v->syl?"SYL":"AUTO",2);
+  if(r->tx_hz && r->tx_hz!=r->hz)text(b,75,53,r->mode==TR_DIRECT?(r->tx_hz>r->hz?"+":"-"):"DUP",2);
   return;
  }
  if(v->menu){
@@ -111,5 +111,5 @@ void tr_display(uint8_t b[8][128],const TrDisplayView *v){uint8_t *pages[8];for(
 void tr_display_split(uint8_t status[128],uint8_t frame[7][128],const TrDisplayView *v){uint8_t *pages[8]={status};for(unsigned i=1;i<8;i++)pages[i]=frame[i-1];render(pages,v);}
 void tr_display_view(TrDisplayView *v,const TrState *s,const TrSquelch q[3],uint32_t now,int rx,int tx,unsigned battery){
  memset(v,0,sizeof *v);v->selected=s->selected;v->sql_default=s->sql_level;v->auto_zero_s=s->auto_zero_s;v->syl_zero_s=s->syl_zero_s;v->syl=s->syl;v->power=s->power;v->rx=rx;v->tx=tx;v->battery=battery>4?4:battery;
- for(unsigned i=0;i<3;i++){const TrSlot *a=&s->slot[i];TrDisplayRow *r=&v->row[i];r->mode=a->mode;r->mod=tr_mod(a);r->channel=a->mode<3&&a->channel[a->mode]<s->plans[a->mode].count?s->plans[a->mode].entries[a->channel[a->mode]].number:0;r->hz=a->profile[a->mode].rx_hz;r->sql_level=a->sql;r->enabled=a->rx_enabled;r->age=tr_sq_age(&q[i],now);r->signal=q[i].signal&&now-q[i].last_signal_ms<3000u;r->strength=q[i].strength;}
+ for(unsigned i=0;i<3;i++){const TrSlot *a=&s->slot[i];TrDisplayRow *r=&v->row[i];r->mode=a->mode;r->mod=tr_mod(a);r->channel=a->mode<3&&a->channel[a->mode]<s->plans[a->mode].count?s->plans[a->mode].entries[a->channel[a->mode]].number:0;r->hz=a->profile[a->mode].rx_hz;r->tx_hz=a->profile[a->mode].tx_hz;r->sql_level=a->sql;r->enabled=a->rx_enabled;r->age=tr_sq_age(&q[i],now);r->signal=q[i].signal&&now-q[i].last_signal_ms<3000u;r->strength=q[i].strength;}
 }
