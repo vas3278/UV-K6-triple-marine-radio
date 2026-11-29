@@ -73,7 +73,9 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    else if(e->item==7)value=e->stage&&!e->value?"NO":"YES";
    else{unsigned type=e->stage?e->type:e->item==4?e->draft.rx_type:e->draft.tx_type;unsigned code=e->stage?e->code:e->item==4?e->draft.rx_code:e->draft.tx_code;value=types[type];if(type&&(e->stage==2||!e->stage)){if(type==1&&code<50){unsigned hz=tr_ctcss_values[code];digits(buf,hz/10,3);buf[3]='.';buf[4]='0'+hz%10;buf[5]=0;value=buf[0]=='0'?buf+1:buf;}
    else if(type>=2&&type<=3&&code<104){unsigned n=tr_dcs_values[code];buf[0]='D';buf[1]='0'+((n>>6)&7);buf[2]='0'+((n>>3)&7);buf[3]='0'+(n&7);buf[4]=type==2?'N':'I';buf[5]=0;value=buf;}
-   else value="ERR";text(b,2,47,types[type],1);}}
+   else { value="ERR"; }
+   text(b,2,47,types[type],1);
+   }}
    unsigned len=strlen(value);text(b,(128-len*12)/2,27,value,3);
    if(e->stage)for(unsigned y=25;y<44;y++)for(unsigned x=5;x<123;x++)b[y/8][x]^=(uint8_t)(1u<<(y%8));
   }
