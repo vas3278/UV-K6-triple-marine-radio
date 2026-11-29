@@ -33,11 +33,11 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   text(b,104,10,v->tx==(int)i?"TX":v->rx==(int)i?"RX":r->enabled?"WAIT":"OFF",1);
   digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
   if(r->mode==TR_DIRECT){text(b,21,26,num,3);}
-  else {char ch[6];unsigned w=r->channel>999?4:r->channel>99?3:2;digits(ch,r->channel,w);unsigned sc=w>3?4:5;text(b,20+(108-w*4*sc)/2,20,ch,sc);text(b,38,47,num,1);}
-  text(b,22,57,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",1);
-  char sql[]="SQL0";sql[3]='0'+r->sql_level;text(b,38,57,sql,1);
-  text(b,58,57,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
-  if(v->rx==(int)i&&r->signal)for(unsigned k=0;k<8;k++)if(r->strength>k*12u)for(unsigned y=0;y<2+k;y++)for(unsigned x=0;x<3;x++)pixel(b,94+k*4+x,62-y);
+  else {char ch[6];unsigned w=r->channel>999?4:r->channel>99?3:2;digits(ch,r->channel,w);unsigned sc=w>3?4:5;text(b,20+(108-w*4*sc)/2,20,ch,sc);text(b,38,46,num,1);}
+  text(b,22,53,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",2);
+  char sql[]="S0";sql[1]='0'+r->sql_level;text(b,50,53,sql,2);
+  text(b,70,53,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",2);
+  if(v->rx==(int)i&&r->signal)for(unsigned k=0;k<5;k++)if(r->strength>k*20u)for(unsigned y=0;y<2+k;y++)for(unsigned x=0;x<2;x++)pixel(b,112+k*3+x,62-y);
   return;
  }
  if(v->menu){
