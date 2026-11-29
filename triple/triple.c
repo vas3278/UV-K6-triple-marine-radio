@@ -13,6 +13,21 @@ bool tr_user_save(TrState *s,unsigned index,const TrUserChannel *ch){
  for(unsigned i=0;i<TR_COUNT;i++)if(s->slot[i].mode==TR_MEMORY&&s->slot[i].user_index==index)tr_user_select(s,i,index);
  return tr_user_select(s,s->selected,index);
 }
+void tr_user_sort(TrState *s){
+ for(unsigned i=1;i<s->user_count;i++)for(unsigned j=i;j&&strcmp(s->users[j-1].name,s->users[j].name)>0;j--){
+  TrUserChannel tmp=s->users[j-1];s->users[j-1]=s->users[j];s->users[j]=tmp;
+  for(unsigned k=0;k<TR_COUNT;k++){TrSlot *v=&s->slot[k];if(v->mode==TR_MEMORY){if(v->user_index==j)v->user_index=j-1;else if(v->user_index==j-1)v->user_index=j;}}
+ }
+}
+bool tr_user_delete(TrState *s,unsigned index){
+ if(index>=s->user_count||s->tx_owner>=0)return false;
+ for(unsigned k=0;k<TR_COUNT;k++){TrSlot *v=&s->slot[k];if(v->mode!=TR_MEMORY)continue;
+  if(v->user_index==index){v->profile[TR_DIRECT]=(TrProfile){v->user.rx_hz,v->user.rx_hz,false};v->direct_mod=(TrMod)v->user.mod;v->mode=TR_DIRECT;}
+  else if(v->user_index>index)v->user_index--;
+ }
+ for(unsigned i=index;i+1<s->user_count;i++)s->users[i]=s->users[i+1];
+ memset(&s->users[--s->user_count],0,sizeof s->users[0]);return true;
+}
 bool tr_mode_short(TrState *s) { if(s->tx_owner>=0)return false; TrSlot *v=&s->slot[s->selected]; if(v->mode==TR_AVIA&&s->user_count)return tr_user_select(s,s->selected,v->user_index<s->user_count?v->user_index:0); v->mode=v->mode==TR_DIRECT?v->last_ship:v->mode==TR_MARINE?TR_RIVER:v->mode==TR_RIVER?TR_AVIA:TR_MARINE; v->last_ship=v->mode; v->sql=s->sql_level; v->rx_enabled=true; return true; }
 bool tr_rx_frequency_valid(uint32_t hz){return hz%10==0 && hz>=50000000u && hz<=600000000u;}
 bool tr_direct_commit(TrState *s,uint32_t hz) { if(s->tx_owner>=0 || !tr_rx_frequency_valid(hz))return false; TrSlot *v=&s->slot[s->selected]; if(v->mode!=TR_DIRECT){if(v->mode<TR_DIRECT)v->last_ship=v->mode;v->direct_mod=TR_FMN;} if(v->mode!=TR_DIRECT||v->profile[TR_DIRECT].rx_hz!=hz)v->sql=s->sql_level; v->mode=TR_DIRECT; v->profile[TR_DIRECT].rx_hz=hz; v->profile[TR_DIRECT].tx_hz=hz; v->profile[TR_DIRECT].tx_allowed=v->direct_mod!=TR_AM; v->rx_enabled=true; return true; }
