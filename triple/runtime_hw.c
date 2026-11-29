@@ -203,6 +203,25 @@ static bool carrier(void *ctx,const TrProbeSample *p,uint8_t *strength){(void)ct
 /* One hardware transmitter, independent of the selected display slot. */
 static VFO_Info_t tx_vfo;
 static bool tx_on;
+static uint8_t led_state=255;
+static void led_set(uint8_t state){
+ if(state==led_state)return;
+ BK4819_ToggleGpioOut(BK4819_GPIO6_PIN2_GREEN,(state&1u)!=0);
+ BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED,(state&2u)!=0);
+ led_state=state;
+}
+static void led_tick(uint32_t ms){
+ if(tx_on){led_set(2);return;}
+ if(runtime.rx.phase==TR_ACTIVE||runtime.rx.phase==TR_MONITOR||runtime.rx.phase==TR_ZERO){led_set(1);return;}
+ unsigned i=(ms%4000u)/1000u,t=ms%1000u;
+ uint8_t state=0;
+ if(i<3&&gTriple.slot[i].rx_enabled&&runtime.q[i].signal&&ms-runtime.q[i].last_signal_ms<1000u){
+  if(t/140u<=i&&t%140u<60u)state=1;
+  else if(t>=600u&&t<660u)state=3;
+  else if(t>=740u&&t<800u&&runtime.rx.tone_blocked[i])state=3;
+ }
+ led_set(state);
+}
 static bool tx_inhibit(void){
  return gBatteryDisplayLevel==0 || gBatteryDisplayLevel>6 || SerialConfigInProgress();
 }
@@ -233,9 +252,10 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  AUDIO_AudioPathOff();rx_config_valid=false;
  BK4819_DisableDTMF();BK4819_DisableScramble();
  BK4819_WriteRegister(BK4819_REG_7D,0xE940|(gEeprom.MIC_SENSITIVITY_TUNING&0x1f));
+ led_set(0);
  RADIO_SetTxParameters();
  gCurrentVfo=old_current;gRxVfo=old_rx;
- BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED,true);
+ led_set(2);
  tx_on=true;return true;
 }
 static bool tx_active(void *ctx){(void)ctx;return tx_on;}
@@ -250,7 +270,7 @@ static void tx_stop(void *ctx){
  AUDIO_AudioPathOff();
  BK4819_EnterTxMute();BK4819_SetupPowerAmplifier(0,0);BK4819_WriteRegister(BK4819_REG_70,0);
  BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);
- BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED,false);
+ led_set(0);
  BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
  BK4819_RX_TurnOn();rx_config_valid=false;tx_on=false;have_sample=false;
 }
@@ -267,6 +287,7 @@ _Noreturn void TRIPLE_Run(void){
  if(ms-battery_ms>=125u){battery_ms=ms;uint32_t at=probe.clock_us(probe.ctx);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);if(gTriple.telemetry)adc_us=probe.clock_us(probe.ctx)-at;}
  TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&io,&tx_io,t,ms,key,raw,tx_inhibit());
  if(ev==EV_SAVE){mute(0,true);tx_stop(0);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);runtime.notice=(user_save()&&store_save())?1:2;runtime.notice_since=ms;}
+ led_tick(ms);
  if(gTriple.telemetry){
  tick_us=probe.clock_us(probe.ctx)-t;tr_timing_add(&tr_diag_tick,tick_us);
  int ns=runtime.rx.slot;uint32_t nt=probe.clock_us(probe.ctx);
