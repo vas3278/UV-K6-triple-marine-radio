@@ -149,7 +149,7 @@ static void diag_poll(uint32_t ms){
   for(unsigned j=0;j<3;j++){frame[29+j]=visit_period[j];frame[32+j]=visit_dwell[j];frame[35+j]=visit_max[j];frame[38+j]=visit_count[j];}
   frame[41]=loop_last;frame[42]=loop_max;frame[43]=tune_us;frame[44]=read_us;frame[45]=lcd_us;frame[46]=tick_us;frame[47]=uart_us;frame[48]=render_us;frame[49]=adc_us;frame[50]=key_us;
   frame[51]=tr_diag_gap.min;frame[52]=tr_diag_gap.max;frame[53]=tr_diag_read.max;frame[54]=tr_diag_tune.max;frame[55]=tr_diag_tick.max;frame[56]=tr_diag_lcd.max;frame[57]=uart_skipped;
-  frame[58]=r->tone_match|((uint32_t)r->tone_wait<<1)|((uint32_t)r->tone_type[i]<<8)|((uint32_t)r->tone_code[i]<<16);
+  frame[58]=((uint32_t)r->received_type[i]<<2)|((uint32_t)r->received_code[i]<<24)|r->tone_match|((uint32_t)r->tone_wait<<1)|((uint32_t)r->tone_type[i]<<8)|((uint32_t)r->tone_code[i]<<16);
   frame[59]=r->tone_wait?probe.clock_us(probe.ctx)-r->tone_since:0;
   frame[60]=r->window.count;frame[61]=r->slot>=0?probe.clock_us(probe.ctx)-r->since:0;
   frame[62]=tr_diag_cycle.max;frame[63]=tr_diag_gap.count;
@@ -183,6 +183,15 @@ static bool sample(void *ctx,TrProbeSample *p){(void)ctx;uint32_t t=probe.clock_
    uint16_t flags=BK4819_ReadRegister(BK4819_REG_02);
    if(flags&(type==1?BK4819_REG_02_CTCSS_FOUND:BK4819_REG_02_CDCSS_FOUND))runtime.rx.tone_match=true;
    if(flags&(type==1?BK4819_REG_02_CTCSS_LOST:BK4819_REG_02_CDCSS_LOST))runtime.rx.tone_match=false;
+  }
+  unsigned slot=(unsigned)runtime.rx.slot;
+  if(type&&(runtime.rx.tone_wait||runtime.rx.phase==TR_ACTIVE)&&t-runtime.rx.css_poll_us>=20000u){
+   runtime.rx.css_poll_us=t;
+   uint32_t word=0;uint16_t freq=0;uint8_t kind=0,code=255;
+   BK4819_CssScanResult_t result=BK4819_GetCxCSSScanResult(&word,&freq);
+   if(result==BK4819_CSS_RESULT_CTCSS){code=DCS_GetCtcssCode(freq);if(code<50)kind=1;}
+   else if(result==BK4819_CSS_RESULT_CDCSS){code=DCS_GetCdcssCode(word&0x7FFFFFu);if(code<104)kind=2;else{code=DCS_GetCdcssCode((~word)&0x7FFFFFu);if(code<104)kind=3;}}
+   if(kind){runtime.rx.received_type[slot]=kind;runtime.rx.received_code[slot]=code;runtime.rx.received_ms[slot]=t/1000u;}
   }
   uint8_t af=BK4819_ReadRegister(BK4819_REG_6F)&0x7Fu;
   runtime.rx.af_current=af;runtime.rx.af_available=true;
