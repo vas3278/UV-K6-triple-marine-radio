@@ -90,7 +90,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   char idx[6];digits(idx,v->channel_cursor,2);idx[2]='/';digits(idx+3,v->user_count,2);text(b,2,57,idx,1);
   text(b,32,57,v->channel_delete?"M YES EXIT NO":v->channel_cursor?"M OPEN * DEL EXIT":"M NEW EXIT",1);return;
  }
- if(v->diagnostic&&!v->menu&&!v->edit){
+ if(v->diagnostic&&!v->menu){
   unsigned i=v->tx>=0?(unsigned)v->tx:v->selected;
   if(i>=3)i=v->selected;
   const TrDisplayRow *r=&v->row[i];char num[12];
@@ -112,6 +112,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    if((v->tx==(int)j&&v->menu_blink)||v->rx==(int)j)for(unsigned yy=y;yy<y+17;yy++)for(unsigned x=0;x<19;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
    for(unsigned x=0;x<19;x++)pixel(b,x,y+17);
   }
+  if(v->edit){char input[12];unsigned n=v->n>8?8:v->n;digits(input,v->digits,n);input[n]='-';input[n+1]=0;text(b,24,12,v->edit==2?"FREQ":"CHANNEL",2);text(b,24,30,input,3);text(b,24,57,"M OK EXIT",1);return;}
   const char *mode=r->mode==TR_DIRECT?"pPh":r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABiA";
   digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
   char heading[12];strcpy(heading,mode);
@@ -140,6 +141,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
     text(b,k?94:61,57,css,1);
    }
   }
+  if(v->station_control&&v->menu_blink){for(unsigned x=20;x<128;x++){pixel(b,x,8);pixel(b,x,54);}for(unsigned y=8;y<55;y++)pixel(b,127,y);}
   return;
  }
  if(v->menu){
@@ -189,7 +191,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   text(b,3,y+2,v->edit==2?"FREQ":"CH",1);
   unsigned n=v->n>8?8:v->n;digits(num,v->digits,n);num[n]='-';num[n+1]=0;text(b,3,y+7,num,2);text(b,85,y+2,"M OK",1);text(b,85,y+10,"EXIT",1);
  }
- if(v->selected==i){for(unsigned x=0;x<128;x++){pixel(b,x,y);pixel(b,x,y+17);}for(unsigned yy=y;yy<y+18;yy++){pixel(b,0,yy);pixel(b,127,yy);}}
+ if(v->selected==i&&(!v->station_control||v->menu_blink)){for(unsigned x=0;x<128;x++){pixel(b,x,y);pixel(b,x,y+17);}for(unsigned yy=y;yy<y+18;yy++){pixel(b,0,yy);pixel(b,127,yy);}}
  if((tx&&v->menu_blink)||rx)for(unsigned yy=y;yy<y+18;yy++)for(unsigned x=0;x<128;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
  }
 }
