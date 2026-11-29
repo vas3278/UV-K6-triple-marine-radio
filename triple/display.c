@@ -16,20 +16,28 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
  if(v->diagnostic&&!v->menu&&!v->edit){
   unsigned i=v->tx>=0?(unsigned)v->tx:v->rx>=0?(unsigned)v->rx:v->selected;
   if(i>=3)i=v->selected;
-  const TrDisplayRow *r=&v->row[i];char num[12],slot[]={'V','R','S',' ',(char)('A'+i),0};
-  text(b,2,10,slot,2);
-  text(b,88,10,v->tx==(int)i?"TX":v->rx==(int)i?"RX":r->enabled?"WAIT":"OFF",2);
-  if(r->mode==TR_DIRECT){
-   digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
-   text(b,10,27,num,3);
-  }else{
-   text(b,4,30,r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABI",2);
-   if(r->channel){unsigned w=r->channel>999?4:r->channel>99?3:2;digits(num,r->channel,w);text(b,48,23,num,w>3?4:5);}else text(b,48,23,"--",5);
+  const TrDisplayRow *r=&v->row[i];char num[12];
+  for(unsigned y=8;y<64;y++)pixel(b,19,y);
+  for(unsigned j=0;j<3;j++){
+   const TrDisplayRow *q=&v->row[j];unsigned y=8+j*18;
+   char label[6]={(char)('1'+j),0};text(b,1,y+1,label,1);
+   if(q->mode==TR_DIRECT)strcpy(label,"pv");
+   else {label[0]=q->mode==TR_MARINE?'M':q->mode==TR_RIVER?'P':'A';digits(label+1,q->channel,q->channel>99?3:2);}
+   text(b,1,y+8,label,1);
+   if(q->enabled&&q->signal)for(unsigned h=0;h<(q->strength+6)/7&&h<15;h++)pixel(b,17,y+16-h);
+   if(j==v->selected)for(unsigned x=5;x<15;x++)pixel(b,x,y+3);
+   if(v->tx==(int)j||v->rx==(int)j||(q->enabled&&q->signal&&v->menu_blink))for(unsigned yy=y;yy<y+17;yy++)for(unsigned x=0;x<19;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
+   for(unsigned x=0;x<19;x++)pixel(b,x,y+17);
   }
-  text(b,2,55,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",1);
-  char sql[]="SQL0";sql[3]='0'+r->sql_level;text(b,24,55,sql,1);
-  text(b,48,55,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
-  if(v->rx==(int)i&&r->signal)for(unsigned k=0;k<8;k++)if(r->strength>k*12u)for(unsigned y=0;y<2+k;y++)for(unsigned x=0;x<3;x++)pixel(b,91+k*4+x,62-y);
+  text(b,22,10,r->mode==TR_DIRECT?"pv":r->mode==TR_MARINE?"MOP":r->mode==TR_RIVER?"PEh":"ABI",2);
+  text(b,104,10,v->tx==(int)i?"TX":v->rx==(int)i?"RX":r->enabled?"WAIT":"OFF",1);
+  digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
+  if(r->mode==TR_DIRECT){text(b,21,26,num,3);}
+  else {char ch[6];unsigned w=r->channel>999?4:r->channel>99?3:2;digits(ch,r->channel,w);unsigned sc=w>3?4:5;text(b,20+(108-w*4*sc)/2,20,ch,sc);text(b,38,47,num,1);}
+  text(b,22,57,r->mod==TR_AM?"AM":r->mod==TR_FMW?"FMW":"FMN",1);
+  char sql[]="SQL0";sql[3]='0'+r->sql_level;text(b,38,57,sql,1);
+  text(b,58,57,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
+  if(v->rx==(int)i&&r->signal)for(unsigned k=0;k<8;k++)if(r->strength>k*12u)for(unsigned y=0;y<2+k;y++)for(unsigned x=0;x<3;x++)pixel(b,94+k*4+x,62-y);
   return;
  }
  if(v->menu){
