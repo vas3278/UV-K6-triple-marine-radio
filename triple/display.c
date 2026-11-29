@@ -145,7 +145,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   return;
  }
  if(v->menu){
-  const char *names[]={"SQL DEFAULT","SQL TYPE","FREQ STEP","AUTO TIME","SYL TIME","TX TIMEOUT","TX POWER","CALIBRATE","CHANNELS","UART"};
+  const char *names[]={"SQL DEFAULT","SQL TYPE","FREQ STEP","AUTO TIME","SYLLABIC TIME","TX TIMEOUT","TX POWER","CALIBRATE","CHANNELS","UART"};
   const char *times[]={"SETTLE","WINDOW","HANG","ZERO TIME"};
   const char *norms[]={"RSSI GAIN","RSSI OFFSET","NOISE GAIN","NOISE OFFSET","GLITCH GAIN","GLITCH OFFSET","VOICE GAIN","VOICE OFFSET"};
   const char *name=names[v->menu-1],*value=0;char buf[16],idx[8];int32_t n=0;unsigned width=1;
@@ -161,7 +161,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   else if(v->menu==7)n=v->default_power;
   if(v->menu_edit)n=v->menu_value;
   if(v->menu==10&&v->submenu){if(v->submenu==1)value=n?"ON":"OFF";else n=tr_uart_baud((unsigned)n);}
-  if(!v->submenu&&v->menu==2)value=n?"SYL":"AUTO";
+  if(!v->submenu&&v->menu==2)value=n?"SYLLABIC":"AUTO";
   if(!v->submenu&&v->menu==7)value=n==2?"HIGH":n==1?"MID":"LOW";
   if(!v->submenu&&v->menu==3){static const uint32_t steps[]={2500,5000,6250,10000,12500,25000,50000,100000};n=steps[n>=0&&n<8?n:0];}
   if(!value){unsigned neg=n<0;unsigned mag=neg?-n:n;
