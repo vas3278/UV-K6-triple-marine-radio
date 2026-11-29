@@ -29,6 +29,29 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
  char status[]="0/3";status[0]=(char)('0'+count);text(b,1,1,status,1);text(b,60,1,v->syl?"SYL":"AUTO",1);
  char sql[]="SQL0";sql[3]=(char)('0'+(v->row[0].sql_level>9?9:v->row[0].sql_level));(void)sql;if(v->notice)text(b,30,1,v->notice==1?"SAVED":"ERR",1);else if(v->locked)text(b,30,1,"LOCK",1);else text(b,27,1,v->power==TR_HIGH?"HIGH":v->power==TR_MID?"MID":"LOW",1);
  for(unsigned x=114;x<126;x++){pixel(b,x,1);pixel(b,x,6);}for(unsigned y=1;y<=6;y++){pixel(b,114,y);pixel(b,125,y);}pixel(b,126,3);pixel(b,126,4);for(unsigned x=116;x<116+(v->battery>4?4:v->battery)*2u;x++)for(unsigned y=3;y<5;y++)pixel(b,x,y);
+ if(v->channel_open){
+  const TrChannelEditor *e=&v->channel_editor;
+  static const char *names[]={"NAME","RX FREQ","TX FREQ","MOD","RX CODE","TX CODE","ROGER","SAVE"};
+  static const char *mods[]={"FMN","FMW","AM"},*types[]={"OFF","CTCSS","DCS-N","DCS-I"},*roger[]={"OFF","ROGER 1","ROGER 2"};
+  char buf[16],idx[5];const char *name=names[e->item],*value=buf;
+  text(b,(128-strlen(name)*8)/2,11,name,2);
+  if(e->item<=2){
+   char raw[9];if(e->stage)memcpy(raw,e->field,9);else if(!e->item){memset(raw,' ',8);memcpy(raw,e->draft.name,strlen(e->draft.name));raw[8]=0;}else digits(raw,(e->item==1?e->draft.rx_hz:e->draft.tx_hz)/10,8);
+   if(e->stage==2)raw[e->pos]=e->symbol;
+   for(unsigned i=0;i<8;i++){unsigned x=7+i*12+(e->item&&i>=3?9:0);char ch[2]={raw[i],0};text(b,x,27,ch,3);
+    if(e->stage&&i==e->pos){if(e->stage==1){for(unsigned k=0;k<10;k++)pixel(b,x+k,43);}else for(unsigned y=25;y<44;y++)for(unsigned k=0;k<11;k++)b[y/8][x+k]^=(uint8_t)(1u<<(y%8));}}
+   if(e->item)text(b,43,27,".",3);
+   if(e->item==2){int32_t shift=tr_ce_shift(e);uint32_t mag=shift<0?(uint32_t)(-shift):(uint32_t)shift;buf[0]=shift<0?'-':'+';digits(buf+1,mag/1000,6);buf[7]='K';buf[8]=0;text(b,42,47,shift?buf:"SIMPLEX",1);}
+  }else{
+   if(e->item==3)value=mods[e->stage?e->value:e->draft.mod];
+   else if(e->item==6)value=roger[e->stage?e->value:e->draft.roger];
+   else if(e->item==7)value=e->stage&&!e->value?"NO":"YES";
+   else{unsigned type=e->stage?e->type:e->item==4?e->draft.rx_type:e->draft.tx_type;unsigned code=e->stage?e->code:e->item==4?e->draft.rx_code:e->draft.tx_code;value=types[type];if(type&&(e->stage==2||!e->stage)){digits(buf,code+1,3);value=buf;text(b,2,47,types[type],1);}}
+   unsigned len=strlen(value);text(b,(128-len*12)/2,27,value,3);
+   if(e->stage)for(unsigned y=25;y<44;y++)for(unsigned x=5;x<123;x++)b[y/8][x]^=(uint8_t)(1u<<(y%8));
+  }
+  idx[0]='1'+e->item;idx[1]='/';idx[2]='8';idx[3]=0;text(b,2,57,idx,1);text(b,25,57,e->stage?"M OK EXIT":"UP/DN M EDIT EXIT",1);return;
+ }
  if(v->diagnostic&&!v->menu&&!v->edit){
   unsigned i=v->tx>=0?(unsigned)v->tx:v->rx>=0?(unsigned)v->rx:v->selected;
   if(i>=3)i=v->selected;
