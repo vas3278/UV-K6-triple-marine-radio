@@ -27,6 +27,14 @@ static const uint16_t tr_dcs_values[104] = {
 #include <string.h>
 #include "fonts.h"
 static void pixel(uint8_t *b[8],unsigned x,unsigned y){if(x<128&&y<64)b[y/8][x]|=(uint8_t)(1u<<(y%8));}
+static void border_dot(uint8_t *b[8],unsigned x,unsigned y,unsigned n,bool ants,unsigned phase){if(!ants||((n+8u-phase)&7u)<4u)pixel(b,x,y);}
+static void border(uint8_t *b[8],unsigned x,unsigned y,unsigned w,unsigned h,bool ants,unsigned phase){
+ unsigned n=0;
+ for(unsigned k=0;k<w;k++)border_dot(b,x+k,y,n++,ants,phase);
+ for(unsigned k=1;k<h;k++)border_dot(b,x+w-1,y+k,n++,ants,phase);
+ for(unsigned k=1;k<w;k++)border_dot(b,x+w-1-k,y+h-1,n++,ants,phase);
+ for(unsigned k=1;k+1<h;k++)border_dot(b,x,y+h-1-k,n++,ants,phase);
+}
 static unsigned text_width(const char *s,unsigned scale){return (unsigned)strlen(s)*(scale==1?5:4*scale);}
 static void text(uint8_t *b[8],unsigned x,unsigned y,const char *s,unsigned scale){
  static const uint8_t widths[]={4,6,9,13},heights[]={6,10,15,19};
@@ -141,7 +149,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
     text(b,k?94:61,57,css,1);
    }
   }
-  if(v->station_control&&v->menu_blink){for(unsigned x=20;x<128;x++){pixel(b,x,8);pixel(b,x,54);}for(unsigned y=8;y<55;y++)pixel(b,127,y);}
+  if(v->station_control)border(b,20,8,108,47,true,v->ants_phase);
   return;
  }
  if(v->menu){
@@ -198,7 +206,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   text(b,3,y+2,v->edit==2?"FREQ":"CH",1);
   unsigned n=v->n>8?8:v->n;digits(num,v->digits,n);num[n]='-';num[n+1]=0;text(b,3,y+7,num,2);text(b,85,y+2,"M OK",1);text(b,85,y+10,"EXIT",1);
  }
- if(v->selected==i&&(!v->station_control||v->menu_blink)){for(unsigned x=0;x<128;x++){pixel(b,x,y);pixel(b,x,y+17);}for(unsigned yy=y;yy<y+18;yy++){pixel(b,0,yy);pixel(b,127,yy);}}
+ if(v->selected==i)border(b,0,y,128,18,v->station_control,v->ants_phase);
  if((tx&&v->menu_blink)||rx)for(unsigned yy=y;yy<y+18;yy++)for(unsigned x=0;x<128;x++)b[yy/8][x]^=(uint8_t)(1u<<(yy%8));
  }
 }
