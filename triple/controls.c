@@ -10,11 +10,7 @@ static bool commit_frequency(TrControls *c,TrState *s){
 int tr_controls_ptt_down(TrControls *c,TrState *s,unsigned slot){
  if(slot>=TR_COUNT||s->tx_owner>=0)return -1;
  c->channel_open=false;c->channel_list=false;c->channel_delete=false;c->menu=0;c->menu_edit=false;c->submenu=0;
- if(c->edit==2 && slot==s->selected){
-  /* Include a digit still held when PTT arrives before its release. */
-  if(c->held<=K9&&!c->fired&&c->n<8){c->digits=c->digits*10+(unsigned)c->held;c->n++;c->fired=true;}
-  if(!commit_frequency(c,s))return -1;
- }else if(c->edit){c->edit=0;c->n=0;c->digits=0;}
+ c->station_control=false;c->edit=0;c->n=0;c->digits=0;
  c->fired=true; /* suppress pending key release action */
  return tr_ptt_down(s,slot);
 }
@@ -67,11 +63,18 @@ static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
   return EV_NONE;
  }
  TrSlot *v=&s->slot[s->selected];
- if(c->edit){if(longpress)return EV_NONE; if(k<=K9){if(c->n<(c->edit==2?8:4)){c->digits=c->digits*10+(unsigned)k;c->n++;}return EV_NONE;} if(k==KEXIT){c->edit=0;return EV_NONE;} if(k==KM){if(c->edit==1){if(!c->n)return EV_ERROR;if(v->mode<TR_DIRECT&&s->plans[v->mode].count&&!tr_channel_select(s,c->digits))return EV_ERROR;c->edit=0;return EV_CHANNEL;} if(!commit_frequency(c,s))return EV_ERROR;}return EV_NONE;}
- if(k>=K1&&k<=K3){tr_select(s,k-K1);return EV_NONE;}
+ if(k==KM&&longpress){c->station_control=false;c->edit=0;c->menu=1;c->submenu=0;c->menu_edit=false;return EV_MENU;}
+ if(c->station_control&&!c->edit){
+  if(k==KM||k==KEXIT){if(!longpress)c->station_control=false;return EV_NONE;}
+  if(k==KUP||k==KDOWN)return tr_tune(s,k==KUP?1:-1)?EV_NONE:EV_ERROR;
+  if(k<=K9&&!longpress){c->edit=v->mode==TR_DIRECT?2:1;c->digits=k;c->n=1;return EV_NONE;}
+  return EV_NONE;
+ }
+ if(c->edit){if(longpress)return EV_NONE; if(k<=K9){if(c->n<(c->edit==2?8:4)){c->digits=c->digits*10+(unsigned)k;c->n++;}return EV_NONE;} if(k==KEXIT){c->edit=0;return EV_NONE;} if(k==KM){if(c->edit==1){if(!c->n)return EV_ERROR;if(v->mode==TR_MEMORY){if(!c->digits||!tr_user_select(s,c->digits-1))return EV_ERROR;}else if(v->mode<TR_DIRECT&&s->plans[v->mode].count&&!tr_channel_select(s,c->digits))return EV_ERROR;c->edit=0;return EV_CHANNEL;} if(!commit_frequency(c,s))return EV_ERROR;}return EV_NONE;}
+ if(k>=K1&&k<=K3)return EV_NONE;
  switch(k){case K4:if(!longpress)tr_cycle_mod(s);break;case K5:if(longpress){c->edit=2;c->digits=0;c->n=0;}else tr_mode_short(s);break;
- case KM:if(!longpress){c->menu=1;c->submenu=0;c->menu_edit=false;return EV_MENU;}if(v->mode==TR_MEMORY){tr_ce_begin(&c->channel_editor,v->user.rx_hz,v->user.mod);c->channel_editor.draft=v->user;c->channel_editor.creating=false;c->channel_open=true;return EV_NONE;}if(v->mode==TR_DIRECT){tr_ce_begin(&c->channel_editor,v->profile[TR_DIRECT].rx_hz,tr_mod(v));c->channel_open=true;return EV_NONE;}c->edit=1;c->digits=0;c->n=0;break;
- case KUP:if(!longpress){tr_select(s,(s->selected+TR_COUNT-1)%TR_COUNT);break;}if(v->mode>=TR_DIRECT||s->plans[v->mode].count)return tr_tune(s,1)?EV_NONE:EV_ERROR;return EV_TUNE_UP;case KDOWN:if(!longpress){tr_select(s,(s->selected+1)%TR_COUNT);break;}if(v->mode>=TR_DIRECT||s->plans[v->mode].count)return tr_tune(s,-1)?EV_NONE:EV_ERROR;return EV_TUNE_DOWN;
+ case KM:if(!longpress)c->station_control=true;break;
+ case KUP:if(!longpress)tr_select(s,(s->selected+TR_COUNT-1)%TR_COUNT);break;case KDOWN:if(!longpress)tr_select(s,(s->selected+1)%TR_COUNT);break;
  case K7:if(v->sql)v->sql--;break;case K9:if(v->sql<9)v->sql++;break;
  case K8:if(!longpress)s->syl=!s->syl;break;
  case K6:if(!longpress){s->power=(s->power+1)%3;return EV_POWER;}break;
@@ -82,10 +85,11 @@ static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
 }
 static bool repeats(TrKey k){return k==KUP||k==KDOWN||k==K7||k==K9;}
 TrEvent tr_controls_tick(TrControls *c,TrState *s,TrKey key,uint32_t now){
+ if(c->station_control){if(key!=KNONE)c->station_since=now;else if(now-c->station_since>=10000u){c->station_control=false;c->edit=0;}}
  if(c->f_pending && now-c->f_time>=350u){c->f_pending=false;if(!c->locked&&!c->menu&&!c->edit&&!c->channel_open)c->diagnostic=!c->diagnostic;}
  if(s->tx_owner>=0){c->f_pending=false;c->edit=0;c->held=key;c->fired=true;return EV_NONE;}
- if(key!=c->held){TrKey old=c->held;bool fired=c->fired;c->held=key;c->since=now;c->repeat=now;c->fired=false; if(old!=KNONE){if(old==K0&&fired)return EV_MON_OFF;if(!fired){if(old==KF){if(c->f_pending){c->f_pending=false;return EV_LIGHT;}c->f_pending=true;c->f_time=now;return EV_NONE;}c->f_pending=false;return action(c,s,old,false);}}return EV_NONE;}
+ if(key!=c->held){TrKey old=c->held;bool fired=c->fired;c->held=key;c->since=now;c->repeat=now;c->fired=false; if(old!=KNONE){if(old==K0&&fired)return EV_MON_OFF;if(!fired){if(old==KF){if(c->f_pending){c->f_pending=false;return EV_LIGHT;}c->f_pending=true;c->f_time=now;return EV_NONE;}c->f_pending=false;TrEvent ev=action(c,s,old,false);if(c->station_control)c->station_since=now;return ev;}}return EV_NONE;}
  if(key==KNONE)return EV_NONE;
- if(!c->fired && now-c->since>=600 && !c->edit){c->fired=true;c->repeat=now;return action(c,s,key,true);}
+ if(!c->fired && now-c->since>=600 && (!c->edit||key==KM)){c->fired=true;c->repeat=now;return action(c,s,key,true);}
  if(c->fired&&repeats(key)&&now-c->repeat>=120){c->repeat=now;return action(c,s,key,true);}return EV_NONE;
 }
