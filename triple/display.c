@@ -25,26 +25,18 @@ static const uint16_t tr_dcs_values[104] = {
 
 
 #include <string.h>
-/* 3x5 glyphs, rows encoded MSB-left. Lowercase m and Cyrillic glyphs use internal tokens. */
-static const struct {char c; uint8_t r[5];} glyphs[]={
-{'0',{7,5,5,5,7}},{'1',{2,6,2,2,7}},{'2',{7,1,7,4,7}},{'3',{7,1,7,1,7}},{'4',{5,5,7,1,1}},{'5',{7,4,7,1,7}},{'6',{7,4,7,5,7}},{'7',{7,1,2,2,2}},{'8',{7,5,7,5,7}},{'9',{7,5,7,1,7}},
-{'A',{2,5,7,5,5}},{'B',{6,5,6,5,6}},{'C',{7,4,4,4,7}},{'M',{5,7,5,5,5}},{'O',{7,5,5,5,7}},{'P',{6,5,6,4,4}},{'E',{7,4,6,4,7}},{'h',{5,5,7,1,1}},{'p',{7,5,5,5,5}},{'v',{6,5,6,5,6}},
-{'H',{5,5,7,5,5}},{'D',{6,5,5,5,6}},{'N',{5,7,5,7,5}},{'W',{5,5,7,7,5}},{'I',{7,2,2,2,7}},{'G',{7,4,5,5,7}},{'R',{6,5,6,5,5}},{'X',{5,5,2,5,5}},{'T',{7,2,2,2,2}},{'S',{7,4,7,1,7}},{'Q',{7,5,5,7,1}},{'L',{4,4,4,4,7}},{'K',{5,5,6,5,5}},{'Z',{7,1,2,4,7}},{'V',{5,5,5,5,2}},{'Y',{5,5,2,2,2}},{'U',{5,5,5,5,7}},{'F',{7,4,6,4,4}},{'m',{0,7,7,5,5}},{'.',{0,0,0,0,2}},{'/',{1,1,2,4,4}},{'+',{0,2,7,2,0}},{'-',{0,0,7,0,0}}};
+#include "fonts.h"
 static void pixel(uint8_t *b[8],unsigned x,unsigned y){if(x<128&&y<64)b[y/8][x]|=(uint8_t)(1u<<(y%8));}
-/* Compact 4x6 face: distinct diagonal N, central V of M, and W. */
+static unsigned text_width(const char *s,unsigned scale){return (unsigned)strlen(s)*(scale==1?5:4*scale);}
 static void text(uint8_t *b[8],unsigned x,unsigned y,const char *s,unsigned scale){
- for(;*s;s++,x+=(scale==1?5:4*scale)){
-  for(unsigned g=0;g<sizeof glyphs/sizeof *glyphs;g++)if(glyphs[g].c==*s){
-   if(scale==1){
-    static const uint8_t m[]={9,15,15,9,9,9},n[]={9,13,13,11,11,9},w[]={9,9,9,15,15,6};
-    for(unsigned r=0;r<6;r++){unsigned z=glyphs[g].r[r*5/6];unsigned bits=((z&4)<<1)|((z&2)?6:0)|(z&1);
-     if(*s=='M')bits=m[r];else if(*s=='N')bits=n[r];else if(*s=='W')bits=w[r];
-     for(unsigned k=0;k<4;k++)if(bits&(8u>>k))pixel(b,x+k,y+r);
-    }
-   }else{
-    for(unsigned r=0;r<5;r++)for(unsigned k=0;k<3;k++)if(glyphs[g].r[r]&(4u>>k))for(unsigned dy=0;dy<scale;dy++)for(unsigned dx=0;dx<scale;dx++)pixel(b,x+k*scale+dx,y+r*scale+dy);
-   }
-   break;
+ static const uint8_t widths[]={4,6,9,13},heights[]={6,10,15,19};
+ if(scale<1||scale>4)return;
+ unsigned w=widths[scale-1],h=heights[scale-1],pitch=scale==1?5:4*scale;
+ for(;*s;s++,x+=pitch){
+  const char *p=strchr(tr_font_chars,*s);if(!p)continue;
+  unsigned g=(unsigned)(p-tr_font_chars);
+  for(unsigned r=0;r<h;r++){unsigned bits=scale==1?tr_font_1[g][r]:scale==2?tr_font_2[g][r]:scale==3?tr_font_3[g][r]:tr_font_4[g][r];
+   for(unsigned k=0;k<w;k++)if(bits&(1u<<(w-1-k)))pixel(b,x+k,y+r);
   }
  }
 }
@@ -123,13 +115,13 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   digits(num,r->hz/1000000,3);num[3]='.';digits(num+4,(r->hz%1000000)/10,5);
   char heading[12];strcpy(heading,mode);
   if(r->mode==TR_MEMORY){memcpy(heading,r->name,9);heading[8]=0;}else if(r->mode!=TR_DIRECT){unsigned w=r->channel>999?4:r->channel>99?3:2;unsigned l=strlen(heading);heading[l++]=' ';digits(heading+l,r->channel,w);}
-  unsigned len=strlen(heading),sc=len<=6?4:3;
-  text(b,20+(108-len*4*sc)/2,9,heading,sc);
+  unsigned sc=4;while(sc>1&&text_width(heading,sc)>108)sc--;
+  text(b,20+(108-text_width(heading,sc))/2,9,heading,sc);
   bool duplex=r->tx_hz&&r->tx_hz!=r->hz;
   if(duplex){
-   text(b,21,30,"RX",1);text(b,36,28,num,2);
+   text(b,21,32,"RX",1);text(b,36,30,num,2);
    digits(num,r->tx_hz/1000000,3);num[3]='.';digits(num+4,(r->tx_hz%1000000)/10,5);
-   text(b,21,43,"TX",1);text(b,36,41,num,2);
+   text(b,21,45,"TX",1);text(b,36,43,num,2);
   }else{
    text(b,20,30,num,3);
    text(b,55,47,r->mod==TR_AM||!r->tx_hz?"RX ONLY":"SIMPLEX",1);
