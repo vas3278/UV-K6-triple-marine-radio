@@ -16,12 +16,13 @@ static inline void tr_store_encode(uint8_t b[64],const TrState *s,uint32_t seq){
  b[31]=(uint8_t)s->tot_s;b[43]=s->syl_settle_ms;b[55]=s->syl_window_ms; /* zero timers encoded in unused high bits of channel bytes */
  b[28]|=(s->auto_zero_s&1u)<<7;b[29]|=(s->auto_zero_s&2u)<<6;b[30]|=(s->auto_zero_s&4u)<<5;b[40]|=(s->auto_zero_s&8u)<<4;b[41]|=(s->auto_zero_s&16u)<<3;b[42]|=(s->auto_zero_s&32u)<<2;
  b[52]|=(s->syl_zero_s&1u)<<7;b[53]|=(s->syl_zero_s&2u)<<6;b[54]|=(s->syl_zero_s&4u)<<5;b[24]|=(s->syl_zero_s&56u)<<2;
+ b[10]|=(uint8_t)((s->baud_index+1u)<<2)|(s->telemetry?2u:0u);
  tr_store_put(b+60,4,tr_store_crc(b));
 }
 static inline bool tr_store_decode(const uint8_t b[64],TrState *s){
  bool newest=tr_store_get(b,4)==0x33585254u;
  bool old=tr_store_get(b,4)==0x31585254u;
- if((!newest&&!old&&tr_store_get(b,4)!=0x32585254u)||tr_store_get(b+60,4)!=tr_store_crc(b)||b[8]>=3||b[9]>9||b[10]>1||b[11]>TR_HIGH)return false;
+ if((!newest&&!old&&tr_store_get(b,4)!=0x32585254u)||tr_store_get(b+60,4)!=tr_store_crc(b)||b[8]>=3||b[9]>9||(b[10]>>2)>6||b[11]>TR_HIGH)return false;
  TrState t=*s;
  t.auto_zero_s=newest?((b[28]>>7)|((b[29]>>6)&2)|((b[30]>>5)&4)|((b[40]>>4)&8)|((b[41]>>3)&16)|((b[42]>>2)&32)):5;
  t.syl_zero_s=newest?((b[52]>>7)|((b[53]>>6)&2)|((b[54]>>5)&4)|((b[24]>>2)&56)):5;
@@ -41,6 +42,6 @@ static inline bool tr_store_decode(const uint8_t b[64],TrState *s){
  v->mode=p[0]&3u;v->sql=b[9];v->last_ship=p[1];v->direct_mod=p[2];v->rx_enabled=p[3];v->profile[TR_DIRECT]=(TrProfile){hz,hz,hz!=0&&v->direct_mod!=TR_AM};
  }
  t.tot_s=b[31]?b[31]:60;if(t.tot_s<15||t.tot_s>180||t.tot_s%15)return false;
- t.selected=b[8];t.sql_level=b[9];t.syl=b[10];t.power=t.default_power=b[11];*s=t;return true;
+ t.selected=b[8];t.sql_level=b[9];t.syl=b[10]&1u;t.telemetry=(b[10]&2u)!=0;t.baud_index=(b[10]>>2)?(b[10]>>2)-1u:4u;t.power=t.default_power=b[11];*s=t;return true;
 }
 #endif
