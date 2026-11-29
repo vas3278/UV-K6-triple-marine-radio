@@ -60,7 +60,7 @@ static void clear_history(TrScheduler *r,TrSquelch q[3],bool keep_env){
  }
  r->scanned=0;r->zero_pending=false;r->history_dirty=false;
 }
-static void stop(TrScheduler *r,TrSquelch q[3],const TrRxIO *io,uint32_t ms){if(r->phase==TR_ACTIVE||r->phase==TR_MONITOR||r->phase==TR_ZERO)r->history_dirty=true;io->mute(io->ctx,true);if(r->slot>=0)tr_sq_leave(&q[r->slot],ms);r->slot=-1;r->phase=TR_IDLE;r->zero_pending=false;}
+static void stop(TrScheduler *r,TrSquelch q[3],const TrRxIO *io,uint32_t ms){if(r->phase==TR_ACTIVE||r->phase==TR_MONITOR||r->phase==TR_ZERO)r->history_dirty=true;io->mute(io->ctx,true);if(r->slot>=0)tr_sq_leave(&q[r->slot],ms);r->slot=-1;r->phase=TR_IDLE;r->zero_pending=false;r->tone_wait=false;}
 static void begin(TrScheduler *r,uint32_t us){tr_window_begin(&r->window,r->hz[r->slot],us);r->next=us;r->previous=0;r->af_total=0;r->af_samples=0;r->af_lo=127;r->af_hi=0;}
 void tr_sched_tick(TrScheduler *r,TrState *s,TrSquelch q[3],const TrRxIO *io,uint32_t us,uint32_t ms,int monitor,bool tx_request){
  if(!r->norm_valid||memcmp(r->norm_gain,s->norm_gain,sizeof r->norm_gain)||memcmp(r->norm_offset,s->norm_offset,sizeof r->norm_offset)){
@@ -72,7 +72,7 @@ void tr_sched_tick(TrScheduler *r,TrState *s,TrSquelch q[3],const TrRxIO *io,uin
  }
  for(unsigned i=0;i<3;i++){
   TrSlot *v=&s->slot[i];unsigned m=v->mode;TrProfile *p=&v->profile[m];unsigned ch=m<3?v->channel[m]:m==TR_MEMORY?v->user_index:0;unsigned type=m==TR_MEMORY?v->user.rx_type:0,code=m==TR_MEMORY?v->user.rx_code:0;
-  if(r->tone_type[i]!=type||r->tone_code[i]!=code||r->hz[i]!=p->rx_hz||r->mode[i]!=m||r->channel[i]!=ch||r->mod[i]!=tr_mod(v)){if(r->slot==(int)i)stop(r,q,io,ms);tr_sq_reset(&q[i]);tr_detector_reset(&r->detector[i],p->rx_hz);r->background[i].valid=false;tr_slow7_reset(&r->slow[i]);r->exp_acc[i]=0;r->model_time[i]=0;r->speech_valid[i]=false;r->speech_hits[i]=0;r->speech_until[i]=0;r->diag_seq[i]=0;r->tone_blocked[i]=false;r->tone_retry[i]=0;r->tone_type[i]=type;r->tone_code[i]=code;r->hz[i]=p->rx_hz;r->mode[i]=m;r->channel[i]=ch;r->mod[i]=tr_mod(v);}
+  if(r->tone_type[i]!=type||r->tone_code[i]!=code||r->hz[i]!=p->rx_hz||r->mode[i]!=m||r->channel[i]!=ch||r->mod[i]!=tr_mod(v)){if(r->slot==(int)i)stop(r,q,io,ms);tr_sq_reset(&q[i]);tr_detector_reset(&r->detector[i],p->rx_hz);r->background[i].valid=false;tr_slow7_reset(&r->slow[i]);r->exp_acc[i]=0;r->model_time[i]=0;r->speech_valid[i]=false;r->speech_hits[i]=0;r->speech_until[i]=0;r->diag_seq[i]=0;r->tone_blocked[i]=false;r->tone_retry[i]=0;r->received_type[i]=0;r->received_code[i]=0;r->received_ms[i]=0;r->tone_type[i]=type;r->tone_code[i]=code;r->hz[i]=p->rx_hz;r->mode[i]=m;r->channel[i]=ch;r->mod[i]=tr_mod(v);}
   if(!v->rx_enabled){if(r->slot==(int)i&&monitor!=(int)i)stop(r,q,io,ms);tr_sq_disable(&q[i],ms);}tr_sq_expire(&q[i],ms);
  }
  if(tx_request||s->tx_owner>=0){r->history_dirty=true;if(r->slot>=0)stop(r,q,io,ms);return;}
@@ -100,12 +100,12 @@ void tr_sched_tick(TrScheduler *r,TrState *s,TrSquelch q[3],const TrRxIO *io,uin
   bool carrier=(r->trace_flags&8u)!=0;
   if(!r->tone_match){
    if(r->phase==TR_ACTIVE){stop(r,q,io,ms);return;}
-   if(!carrier){r->tone_blocked[i]=false;r->tone_retry[i]=0;}
+   if(!carrier&&r->tone_blocked[i]&&(int32_t)(us-r->tone_retry[i])>=0){r->tone_blocked[i]=false;r->tone_retry[i]=0;}
    if(pass&&!r->tone_wait&&(!r->tone_blocked[i]||(int32_t)(us-r->tone_retry[i])>=0)){r->tone_wait=true;r->tone_since=us;}
    if(r->tone_wait&&carrier&&us-r->tone_since<150000u){begin(r,us);return;}
    if(r->tone_wait){r->tone_blocked[i]=true;r->tone_retry[i]=us+500000u;}
    pass=false;
-  }else r->tone_blocked[i]=false;
+  }else {r->tone_blocked[i]=false;r->tone_wait=false;}
  }
  if(pass)r->trace_flags|=32;
  if(pass){a->hang=false;if(r->phase!=TR_ACTIVE){a->open=true;r->phase=TR_ACTIVE;io->mute(io->ctx,false);}}
