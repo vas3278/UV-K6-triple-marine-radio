@@ -606,14 +606,14 @@ void RADIO_ConfigureSquelchAndOutputPower(VFO_Info_t *pInfo)
 
     for (uint8_t p = 0; p < 3; p++)
     {
-        if (currentPower < 6)
-        {
+        /* Triple bench targets 1/3/6 W; retain EEPROM frequency interpolation.
+         * Provisional drive settings, not a measured watt calibration. */
+        if (pInfo->OUTPUT_POWER == OUTPUT_POWER_LOW1)
+            Txp[p] = (uint8_t)((unsigned)Txp[p] * 65u / 100u);
+        else if (pInfo->OUTPUT_POWER == OUTPUT_POWER_MID)
+            Txp[p] = (uint8_t)((unsigned)Txp[p] * 70u / 100u);
+        else if (pInfo->OUTPUT_POWER != OUTPUT_POWER_HIGH && currentPower < 6)
             Txp[p] = (Txp[p] * (currentPower == 5 ? 3 : 4)) / dividers[currentPower];
-        }
-        else // case 6
-        {
-            Txp[p] += 30;
-        }
     }
 #else
     #ifdef ENABLE_REDUCE_LOW_MID_TX_POWER
