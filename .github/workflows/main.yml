@@ -1,4 +1,4 @@
-name: Triple EXP038 stability
+name: Triple EXP039 stability
 on:
   push:
     branches: [main, 'test/**']
@@ -34,7 +34,7 @@ jobs:
           cp f4hwn artifacts/firmware.elf
           cp f4hwn.map artifacts/firmware.map
           cp f4hwn.bin artifacts/firmware.bin
-          cp f4hwn.packed.bin artifacts/UVK6_STABILITY_EXP_038.packed.bin
+          cp f4hwn.packed.bin artifacts/UVK6_UI_EXP_039.packed.bin
           (cd artifacts && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v5
         if: always()
