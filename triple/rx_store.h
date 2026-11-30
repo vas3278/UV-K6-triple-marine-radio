@@ -18,6 +18,7 @@ static inline void tr_store_encode(uint8_t b[64],const TrState *s,uint32_t seq){
  b[52]|=(s->syl_zero_s&1u)<<7;b[53]|=(s->syl_zero_s&2u)<<6;b[54]|=(s->syl_zero_s&4u)<<5;b[24]|=(s->syl_zero_s&56u)<<2;
  b[10]|=(uint8_t)((s->baud_index+1u)<<2)|(s->telemetry?2u:0u)|((s->led_mode+1u)<<5)|(s->signal_light?128u:0u);
  b[8]|=(s->light_time/5u)<<2;b[9]|=((s->led_pulse-40u)/10u+1u)<<4;b[11]|=(s->led_cycle-3u)<<2;
+ b[36]|=(uint8_t)((s->led_events&7u)<<3)|64u;
  tr_store_put(b+60,4,tr_store_crc(b));
 }
 static inline bool tr_store_decode(const uint8_t b[64],TrState *s){
@@ -48,6 +49,6 @@ static inline bool tr_store_decode(const uint8_t b[64],TrState *s){
  for(unsigned j=0;j<3;j++){unsigned k=p[4+j]&127u;const TrChannel *e=&s->plans[j].entries[k];v->channel[j]=k;v->profile[j]=(TrProfile){e->rx_hz,e->tx_hz,tr_voice_tx_allowed(j,e->tx_hz)};}
  v->mode=p[0]&3u;v->sql=b[9]&15u;v->last_ship=p[1];v->direct_mod=p[2];v->rx_enabled=p[3];v->profile[TR_DIRECT]=(TrProfile){hz,hz,hz!=0&&v->direct_mod!=TR_AM};
  }
- s->selected=b[8]&3u;s->sql_level=b[9]&15u;s->light_time=(b[8]>>2)?(b[8]>>2)*5u:20u;s->led_pulse=(b[9]>>4)?30u+(b[9]>>4)*10u:60u;s->led_cycle=(b[11]>>2)?3u+(b[11]>>2):4u;s->syl=b[10]&1u;s->telemetry=(b[10]&2u)!=0;s->baud_index=((b[10]>>2)&7u)?((b[10]>>2)&7u)-1u:4u;s->led_mode=((b[10]>>5)&3u)?((b[10]>>5)&3u)-1u:2u;s->signal_light=((b[10]>>5)&3u)?(b[10]&128u)!=0:true;s->power=s->default_power=b[11]&3u;return true;
+ s->led_events=(b[36]&64u)?((b[36]>>3)&7u):6u;s->selected=b[8]&3u;s->sql_level=b[9]&15u;s->light_time=(b[8]>>2)?(b[8]>>2)*5u:20u;s->led_pulse=(b[9]>>4)?30u+(b[9]>>4)*10u:60u;s->led_cycle=(b[11]>>2)?3u+(b[11]>>2):4u;s->syl=b[10]&1u;s->telemetry=(b[10]&2u)!=0;s->baud_index=((b[10]>>2)&7u)?((b[10]>>2)&7u)-1u:4u;s->led_mode=((b[10]>>5)&3u)?((b[10]>>5)&3u)-1u:2u;s->signal_light=((b[10]>>5)&3u)?(b[10]&128u)!=0:true;s->power=s->default_power=b[11]&3u;return true;
 }
 #endif
