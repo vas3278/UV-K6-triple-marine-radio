@@ -220,7 +220,7 @@ static void led_tick(uint32_t ms){
  unsigned yellow=span*3u/5u;if(small*2u+pulse>yellow)small=(yellow-pulse)/2u;
  unsigned second=yellow+small;if(second+pulse>span)second=span-pulse;
  uint8_t state=0;
- if(i<3&&gTriple.slot[i].rx_enabled&&runtime.q[i].signal&&ms-runtime.q[i].last_signal_ms<1000u){
+ if(i<3&&gTriple.slot[i].rx_enabled&&tr_carrier_present(&runtime.rx,i,ms)){
   if(t/small<=i&&t%small<pulse)state=1;
   else if(t>=yellow&&t<yellow+pulse)state=3;
   else if(t>=second&&t<second+pulse&&runtime.rx.tone_blocked[i])state=3;
@@ -309,7 +309,7 @@ _Noreturn void TRIPLE_Run(void){
  if(runtime.rx.phase==TR_IDLE||runtime.rx.phase==TR_MONITOR)have_sample=false;
  /* Independent backlight timers, wrapping monotonic milliseconds. */
  if(key!=KNONE || raw!=0u)light_since=ms;
- if(gTriple.signal_light&&!tx_on)for(unsigned i=0;i<3;i++)if(gTriple.slot[i].rx_enabled&&runtime.q[i].signal&&ms-runtime.q[i].last_signal_ms<1000u)light_since=ms;
+ if(gTriple.signal_light&&!tx_on)for(unsigned i=0;i<3;i++)if(gTriple.slot[i].rx_enabled&&tr_carrier_present(&runtime.rx,i,ms))light_since=ms;
  if(ev==EV_LIGHT){light_manual=true;light_manual_since=ms;}
  if(light_manual&&ms-light_manual_since>=120000u)light_manual=false;
  bool active=light_manual||ms-light_since<(uint32_t)gTriple.light_time*1000u;
