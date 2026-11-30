@@ -178,6 +178,22 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   if(!v->submenu&&v->menu==3){static const uint32_t steps[]={2500,5000,6250,10000,12500,25000,50000,100000};n=steps[n>=0&&n<8?n:0];}
   if(!value){unsigned neg=n<0;unsigned mag=neg?-n:n;
    width=1;for(unsigned z=mag;z>=10;z/=10)width++;if(neg)buf[0]='-';digits(buf+neg,mag,width);value=buf;}
+  if(!v->submenu){
+   static const char *short_names[]={"SQL DEF","SQL TYPE","FREQ STEP","AUTO TIME","SYL TIME","TX TIME","TX POWER","CALIBRATE","CHANNELS","UART","DISPLAY"};
+   unsigned top=v->menu_top>7?7:v->menu_top;
+   for(unsigned y=8;y<64;y++)pixel(b,64,y);
+   for(unsigned k=0;k<4;k++){
+    unsigned item=top+k+1,y=8+k*14;char no[3];digits(no,item,2);
+    text(b,2,y+4,no,1);text(b,15,y+4,short_names[item-1],1);
+    if(item==v->menu&&!v->menu_edit)border(b,0,y,64,14,true,v->ants_phase);
+   }
+   unsigned len=strlen(name);if(len<=12)text(b,65+(63-len*5)/2,12,name,1);
+   unsigned sc=3;while(sc>1&&text_width(value,sc)>59)sc--;
+   text(b,65+(63-text_width(value,sc))/2,29,value,sc);
+   if(v->menu_edit)border(b,65,23,63,26,true,v->ants_phase);
+   text(b,68,57,v->menu_edit?"M OK EXIT":"M SELECT",1);
+   return;
+  }
   unsigned len=strlen(name);text(b,(128-len*8)/2,12,name,2);
   len=strlen(value);unsigned scale=len<=8?3:2;unsigned x=(128-len*4*scale)/2;
   text(b,x,29,value,scale);
