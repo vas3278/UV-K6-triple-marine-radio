@@ -23,6 +23,7 @@
 
 void EEPROM_ReadBuffer(uint16_t Address, void *pBuffer, uint8_t Size)
 {
+    if (!pBuffer || !Size || (uint32_t)Address + Size > 0x2000u) return;
     I2C_Start();
 
     I2C_Write(0xA0);
@@ -41,7 +42,7 @@ void EEPROM_ReadBuffer(uint16_t Address, void *pBuffer, uint8_t Size)
 
 void EEPROM_WriteBuffer(uint16_t Address, const void *pBuffer)
 {
-    if (pBuffer == NULL || Address >= 0x2000)
+    if (pBuffer == NULL || Address > 0x1FF8 || (Address & 7u))
         return;
 
 
