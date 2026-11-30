@@ -213,7 +213,7 @@ static void led_set(uint8_t state){
 static void led_tick(uint32_t ms){
  if(tx_on){led_set(2);return;}
  if(!gTriple.led_mode){led_set(0);return;}
- if(runtime.rx.phase==TR_ACTIVE||runtime.rx.phase==TR_MONITOR||runtime.rx.phase==TR_ZERO){led_set(1);return;}
+ if((gTriple.led_events&2u)&&(runtime.rx.phase==TR_ACTIVE||runtime.rx.phase==TR_MONITOR||runtime.rx.phase==TR_ZERO)){led_set(1);return;}
  if(gTriple.led_mode==1){led_set(0);return;}
  unsigned span=(unsigned)gTriple.led_cycle*250u,pulse=gTriple.led_pulse,small=pulse*7u/3u;
  unsigned i=(ms%(span*4u))/span,t=ms%span;
@@ -221,9 +221,9 @@ static void led_tick(uint32_t ms){
  unsigned second=yellow+small;if(second+pulse>span)second=span-pulse;
  uint8_t state=0;
  if(i<3&&gTriple.slot[i].rx_enabled&&tr_carrier_present(&runtime.rx,i,ms)){
-  if(t/small<=i&&t%small<pulse)state=1;
-  else if(t>=yellow&&t<yellow+pulse)state=3;
-  else if(t>=second&&t<second+pulse&&runtime.rx.tone_blocked[i])state=3;
+  bool fail=(gTriple.led_events&4u)&&runtime.rx.tone_blocked[i];
+  if(((gTriple.led_events&1u)||fail)&&t/small<=i&&t%small<pulse)state=1;
+  else if(fail&&((t>=yellow&&t<yellow+pulse)||(t>=second&&t<second+pulse)))state=3;
  }
  led_set(state);
 }
