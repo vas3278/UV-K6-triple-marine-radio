@@ -73,7 +73,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    char raw[9];if(e->stage)memcpy(raw,e->field,9);else if(!e->item){memset(raw,' ',8);memcpy(raw,e->draft.name,strlen(e->draft.name));raw[8]=0;}else digits(raw,(e->item==1?e->draft.rx_hz:e->draft.tx_hz)/10,8);
    if(e->stage==2)raw[e->pos]=e->symbol;
    for(unsigned i=0;i<8;i++){unsigned x=7+i*12+(e->item&&i>=3?9:0);char ch[2]={raw[i],0};text(b,x,27,ch,3);
-    if(e->stage&&i==e->pos){if(e->stage==1){for(unsigned k=0;k<10;k++)pixel(b,x+k,43);}else for(unsigned y=25;y<44;y++)for(unsigned k=0;k<11;k++)b[y/8][x+k]^=(uint8_t)(1u<<(y%8));}}
+    if(e->stage&&i==e->pos){if(e->stage==1){for(unsigned k=0;k<10;k++)pixel(b,x+k,43);}else border(b,x-1,25,12,19,true,v->ants_phase);}}
    if(e->item)text(b,43,27,".",3);
    if(e->item==2){int32_t shift=tr_ce_shift(e);uint32_t mag=shift<0?(uint32_t)(-shift):(uint32_t)shift;buf[0]=shift<0?'-':'+';digits(buf+1,mag/1000,6);buf[7]='K';buf[8]=0;text(b,42,47,shift?buf:"SIMPLEX",1);}
   }else{
@@ -86,8 +86,9 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
    text(b,2,47,types[type],1);
    }}
    unsigned len=strlen(value);text(b,(128-len*12)/2,27,value,3);
-   if(e->stage)for(unsigned y=25;y<44;y++)for(unsigned x=5;x<123;x++)b[y/8][x]^=(uint8_t)(1u<<(y%8));
+   if(e->stage)border(b,5,25,118,19,true,v->ants_phase);
   }
+  if(!e->stage)border(b,0,9,128,15,true,v->ants_phase);
   idx[0]='1'+e->item;idx[1]='/';idx[2]='8';idx[3]=0;text(b,2,57,idx,1);text(b,25,57,e->stage?"M OK EXIT":"UP/DN M EDIT EXIT",1);return;
  }
  if(v->channel_list){
@@ -95,6 +96,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   const char *title=v->channel_delete?"DELETE?":v->channel_cursor?"EDIT CHANNEL":"CREATE";
   text(b,(128-strlen(title)*8)/2,11,title,2);
   unsigned len=strlen(name);text(b,(128-len*12)/2,29,name,3);
+  border(b,2,25,124,23,true,v->ants_phase);
   char idx[6];digits(idx,v->channel_cursor,2);idx[2]='/';digits(idx+3,v->user_count,2);text(b,2,57,idx,1);
   text(b,32,57,v->channel_delete?"M YES EXIT NO":v->channel_cursor?"M OPEN * DEL EXIT":"M NEW EXIT",1);return;
  }
@@ -160,7 +162,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   bool timing=v->menu==4||v->menu==5,syl=v->menu==5;
   if(v->submenu && timing){name=times[v->submenu-1];unsigned values[]={syl?v->syl_settle_ms:v->settle_ms,syl?v->syl_window_ms:v->window_ms,syl?v->syl_hang_ms:v->auto_hang_ms,syl?v->syl_zero_s:v->auto_zero_s};n=values[v->submenu-1];width=4;}
   else if(v->submenu&&v->menu==8){name=norms[v->norm_item];n=v->norm_item%2?v->norm_offset[v->norm_item/2]:v->norm_gain[v->norm_item/2];width=4;}
-  else if(v->menu==11&&v->submenu){static const char *dn[]={"LED MODE","SIGNAL LIGHT","LIGHT TIME","LED PULSE","LED CYCLE"};name=dn[v->submenu-1];n=v->submenu==1?v->led_mode:v->submenu==2?v->signal_light:v->submenu==3?v->light_time:v->submenu==4?v->led_pulse:v->led_cycle;}
+  else if(v->menu==11&&v->submenu){static const char *dn[]={"LED MODE","SIGNAL LIGHT","LIGHT TIME","LED PULSE","LED CYCLE","CARRIER","SQL OPEN","CODE FAIL"};name=dn[v->submenu-1];n=v->submenu==1?v->led_mode:v->submenu==2?v->signal_light:v->submenu==3?v->light_time:v->submenu==4?v->led_pulse:v->submenu==5?v->led_cycle:(v->led_events>>(v->submenu-6))&1u;}
   else if(v->menu==10&&v->submenu){name=v->submenu==1?"TELEMETRY":"BAUD RATE";n=v->submenu==1?v->telemetry:v->baud_index;}
   else if(timing||v->menu>=8)value="OPEN";
   else if(v->menu==1)n=v->sql_default;
@@ -169,7 +171,7 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   else if(v->menu==6){n=v->tot_s;width=3;}
   else if(v->menu==7)n=v->default_power;
   if(v->menu_edit)n=v->menu_value;
-  if(v->menu==11&&v->submenu){static const char *modes[]={"OFF","NORMAL","CODE"};if(v->submenu==1)value=modes[n>=0&&n<3?n:0];else if(v->submenu==2)value=n?"ON":"OFF";}
+  if(v->menu==11&&v->submenu){static const char *modes[]={"OFF","NORMAL","CODE"};if(v->submenu==1)value=modes[n>=0&&n<3?n:0];else if(v->submenu==2||v->submenu>=6)value=n?"ON":"OFF";}
   else if(v->menu==10&&v->submenu){if(v->submenu==1)value=n?"ON":"OFF";else n=tr_uart_baud((unsigned)n);}
   if(!v->submenu&&v->menu==2)value=n?"SYLLABIC":"AUTO";
   if(!v->submenu&&v->menu==7)value=n==2?"HIGH":n==1?"MID":"LOW";
@@ -179,9 +181,9 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
   unsigned len=strlen(name);text(b,(128-len*8)/2,12,name,2);
   len=strlen(value);unsigned scale=len<=8?3:2;unsigned x=(128-len*4*scale)/2;
   text(b,x,29,value,scale);
-  if(v->menu_edit){for(unsigned x0=8;x0<120;x0++){pixel(b,x0,25);pixel(b,x0,46);}for(unsigned y=25;y<=46;y++){pixel(b,8,y);pixel(b,119,y);}}
+  if(v->menu_edit)border(b,8,25,112,22,true,v->ants_phase);else border(b,0,9,128,16,true,v->ants_phase);
   if(v->submenu&&timing)text(b,104,48,v->submenu==4?"S":"MS",1);
-  digits(idx,v->submenu?v->submenu:v->menu,2);idx[2]='/';digits(idx+3,v->submenu?(v->menu==11?5:v->menu==10?2:timing?4:8):11,2);
+  digits(idx,v->submenu?v->submenu:v->menu,2);idx[2]='/';digits(idx+3,v->submenu?(v->menu==11?8:v->menu==10?2:timing?4:8):11,2);
   text(b,2,57,idx,1);text(b,30,57,v->menu_edit?"M OK EXIT CANCEL":"UP/DN M EDIT EXIT",1);
   return;
  }
@@ -215,6 +217,6 @@ static void render(uint8_t *b[8],const TrDisplayView *v){
 void tr_display(uint8_t b[8][128],const TrDisplayView *v){uint8_t *pages[8];for(unsigned i=0;i<8;i++)pages[i]=b[i];render(pages,v);}
 void tr_display_split(uint8_t status[128],uint8_t frame[7][128],const TrDisplayView *v){uint8_t *pages[8]={status};for(unsigned i=1;i<8;i++)pages[i]=frame[i-1];render(pages,v);}
 void tr_display_view(TrDisplayView *v,const TrState *s,const TrSquelch q[3],uint32_t now,int rx,int tx,unsigned battery){
- memset(v,0,sizeof *v);v->telemetry=s->telemetry;v->led_mode=s->led_mode;v->light_time=s->light_time;v->led_pulse=s->led_pulse;v->led_cycle=s->led_cycle;v->signal_light=s->signal_light;v->baud_index=s->baud_index;v->selected=s->selected;v->sql_default=s->sql_level;v->auto_zero_s=s->auto_zero_s;v->syl_zero_s=s->syl_zero_s;v->syl=s->syl;v->power=s->power;v->rx=rx;v->tx=tx;v->battery=battery>4?4:battery;
+ memset(v,0,sizeof *v);v->telemetry=s->telemetry;v->led_mode=s->led_mode;v->led_events=s->led_events;v->light_time=s->light_time;v->led_pulse=s->led_pulse;v->led_cycle=s->led_cycle;v->signal_light=s->signal_light;v->baud_index=s->baud_index;v->selected=s->selected;v->sql_default=s->sql_level;v->auto_zero_s=s->auto_zero_s;v->syl_zero_s=s->syl_zero_s;v->syl=s->syl;v->power=s->power;v->rx=rx;v->tx=tx;v->battery=battery>4?4:battery;
  for(unsigned i=0;i<3;i++){const TrSlot *a=&s->slot[i];TrDisplayRow *r=&v->row[i];r->mode=a->mode;r->mod=tr_mod(a);if(a->mode==TR_MEMORY){memcpy(r->name,a->user.name,9);r->rx_type=a->user.rx_type;r->rx_code=a->user.rx_code;r->tx_type=a->user.tx_type;r->tx_code=a->user.tx_code;r->roger=a->user.roger;}r->channel=a->mode<3&&a->channel[a->mode]<s->plans[a->mode].count?s->plans[a->mode].entries[a->channel[a->mode]].number:0;r->hz=a->profile[a->mode].rx_hz;r->tx_hz=a->profile[a->mode].tx_hz;r->sql_level=a->sql;r->enabled=a->rx_enabled;r->age=tr_sq_age(&q[i],now);r->signal=q[i].signal&&now-q[i].last_signal_ms<3000u;r->strength=q[i].strength;}
 }
