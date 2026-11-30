@@ -71,7 +71,7 @@ static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
   return EV_NONE;
  }
  TrSlot *v=&s->slot[s->selected];
- if(k==KM&&longpress){c->station_control=false;c->edit=0;c->menu=1;c->submenu=0;c->menu_edit=false;return EV_MENU;}
+ if(k==KM&&longpress){c->station_control=false;c->edit=0;c->menu=1;c->menu_top=0;c->submenu=0;c->menu_edit=false;return EV_MENU;}
  if(c->station_control&&!c->edit){
   if(k==KM||k==KEXIT){if(!longpress)c->station_control=false;return EV_NONE;}
   if(k==KUP||k==KDOWN)return tr_tune(s,k==KUP?1:-1)?EV_NONE:EV_ERROR;
@@ -91,13 +91,22 @@ static TrEvent action(TrControls *c,TrState *s,TrKey k,bool longpress){
  case K0:if(longpress)return EV_MON_ON;break;case KF:break;default:break;}
  return EV_NONE;
 }
+static void menu_scroll(TrControls *c){
+ if(!c->menu){c->menu_top=0;return;}
+ unsigned i=c->menu-1;
+ if(i==0)c->menu_top=0;
+ else if(i==10)c->menu_top=7;
+ else if(i>c->menu_top+2u)c->menu_top=i-2u;
+ else if(i<c->menu_top+1u)c->menu_top=i-1u;
+ if(c->menu_top>7)c->menu_top=7;
+}
 static bool repeats(TrKey k){return k==KUP||k==KDOWN||k==K7||k==K9;}
 TrEvent tr_controls_tick(TrControls *c,TrState *s,TrKey key,uint32_t now){
  if(c->station_control){if(key!=KNONE)c->station_since=now;else if(now-c->station_since>=10000u){c->station_control=false;c->edit=0;}}
  if(c->f_pending && now-c->f_time>=350u){c->f_pending=false;if(!c->locked&&!c->menu&&!c->edit&&!c->channel_open)c->diagnostic=!c->diagnostic;}
  if(s->tx_owner>=0){c->f_pending=false;c->edit=0;c->held=key;c->fired=true;return EV_NONE;}
- if(key!=c->held){TrKey old=c->held;bool fired=c->fired;c->held=key;c->since=now;c->repeat=now;c->fired=false; if(old!=KNONE){if(old==K0&&fired&&!c->station_control)return EV_MON_OFF;if(!fired){if(old==KF){if(c->f_pending){c->f_pending=false;return EV_LIGHT;}c->f_pending=true;c->f_time=now;return EV_NONE;}c->f_pending=false;TrEvent ev=action(c,s,old,false);if(c->station_control)c->station_since=now;return ev;}}return EV_NONE;}
+ if(key!=c->held){TrKey old=c->held;bool fired=c->fired;c->held=key;c->since=now;c->repeat=now;c->fired=false; if(old!=KNONE){if(old==K0&&fired&&!c->station_control)return EV_MON_OFF;if(!fired){if(old==KF){if(c->f_pending){c->f_pending=false;return EV_LIGHT;}c->f_pending=true;c->f_time=now;return EV_NONE;}c->f_pending=false;TrEvent ev=action(c,s,old,false);menu_scroll(c);if(c->station_control)c->station_since=now;return ev;}}return EV_NONE;}
  if(key==KNONE)return EV_NONE;
- if(!c->fired && now-c->since>=600 && (!c->edit||key==KM) && !(c->station_control&&key<=K9)){c->fired=true;c->repeat=now;return action(c,s,key,true);}
- if(c->fired&&repeats(key)&&now-c->repeat>=120){c->repeat=now;return action(c,s,key,true);}return EV_NONE;
+ if(!c->fired && now-c->since>=600 && (!c->edit||key==KM) && !(c->station_control&&key<=K9)){c->fired=true;c->repeat=now;TrEvent ev=action(c,s,key,true);menu_scroll(c);return ev;}
+ if(c->fired&&repeats(key)&&now-c->repeat>=120){c->repeat=now;TrEvent ev=action(c,s,key,true);menu_scroll(c);return ev;}return EV_NONE;
 }
