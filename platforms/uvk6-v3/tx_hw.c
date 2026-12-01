@@ -28,8 +28,7 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  const TrState *s=ctx;
  if(owner>=TR_COUNT || tx_on || tr_v3_tx_inhibit(0))return false;
  const TrSlot *v=&s->slot[owner];
- if(tr_mod(v)==TR_AM)return false;
- if(v->mode>TR_MEMORY)return false;
+ if(v->mode>TR_MEMORY||tr_mod(v)==TR_AM)return false;
  const TrProfile *p=&v->profile[v->mode];
  if(p->tx_hz%10u || !p->tx_allowed || !tr_rx_frequency_valid(p->tx_hz) || TX_freq_check(p->tx_hz/10)!=0)return false;
  if(power>TR_HIGH)return false;
@@ -67,7 +66,7 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
 }
 static bool tx_active(void *ctx){(void)ctx;return tx_on;}
 void tr_v3_tx_tone(void *ctx,unsigned hz){
- (void)ctx;BK4819_EnterTxMute();BK4819_SetAF(BK4819_AF_MUTE);
+ (void)ctx;if(!tx_on)return;BK4819_EnterTxMute();BK4819_SetAF(BK4819_AF_MUTE);
  BK4819_WriteRegister(BK4819_REG_70,BK4819_REG_70_ENABLE_TONE1|(66u<<BK4819_REG_70_SHIFT_TONE1_TUNING_GAIN));
  BK4819_EnableTXLink();BK4819_SetScrambleFrequencyControlWord(hz);BK4819_ExitTxMute();
 }
@@ -77,7 +76,7 @@ static void tx_stop(void *ctx){
  AUDIO_AudioPathOff();
  BK4819_EnterTxMute();BK4819_SetupPowerAmplifier(0,0);BK4819_WriteRegister(BK4819_REG_70,0);
  BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);
- led_set(0);
+ tr_v3_led(0,0);
  BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
  BK4819_RX_TurnOn();tr_v3_rx_invalidate();tx_on=false;
 }

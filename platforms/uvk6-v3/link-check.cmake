@@ -11,3 +11,5 @@ foreach(src ui probe_hw rx_hw uart_hw flash_hw nor_store storage_bridge tx_hw ru
   target_sources(${EXE_NAME} PRIVATE "${TR_ROOT}/platforms/uvk6-v3/${src}.c")
 endforeach()
 target_include_directories(${EXE_NAME} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/App" "${TR_ROOT}")
+
+target_compile_definitions(${EXE_NAME} PRIVATE TR_V3_STANDALONE=1)

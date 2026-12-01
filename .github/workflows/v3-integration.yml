@@ -30,13 +30,22 @@ jobs:
         run: |
           cmake -S platforms/uvk6-v3 -B build-v3-core -G Ninja -DCMAKE_TOOLCHAIN_FILE="$PWD/v3-reference/cmake/gcc-arm-none-eabi.cmake"
           cmake --build build-v3-core
-      - name: Link integrated V3 executable (no release artifact)
+      - name: Build standalone V3 bench candidate
         working-directory: v3-reference
         run: |
           cp "$GITHUB_WORKSPACE/platforms/uvk6-v3/link-check.cmake" triple-link.cmake
           printf '\ninclude(triple-link.cmake)\n' >> CMakeLists.txt
-          python3 -c 'from pathlib import Path; p=Path("App/main.c"); s=p.read_text(); old="    BOOT_Mode_t  BootMode = BOOT_GetMode();"; assert old in s; p.write_text(s.replace(old,"    extern void tr_v3_run(void); tr_v3_run();\n"+old,1))'
-          cmake --preset Custom
+          python3 "$GITHUB_WORKSPACE/platforms/uvk6-v3/prepare-bench.py"
+          cmake --preset Custom -DENABLE_USB=OFF -DENABLE_NO_HEAP=ON -DENABLE_FEAT_F4HWN_EXT_FLASH_RW=OFF -DENABLE_FEAT_F4HWN_MULTIBOOT=OFF -DENABLE_FEAT_F4HWN_FW_ASSETS=OFF -DAUTHOR_STRING_2=TRIPLE -DVERSION_STRING_2=v3-bench -DTARGET=triple-v3-bench
           cmake --build --preset Custom -j2
-      - name: Inspect portable archive
-        run: arm-none-eabi-size build-v3-core/libtriple_v3_core.a
+          arm-none-eabi-size -A build/Custom/triple-v3-bench.elf
+          mkdir -p "$GITHUB_WORKSPACE/v3-dist"
+          cp build/Custom/triple-v3-bench.bin "$GITHUB_WORKSPACE/v3-dist/TripleMarine-UVK6-V3-BENCH-NO-TX.bin"
+          cp build/Custom/triple-v3-bench.map "$GITHUB_WORKSPACE/v3-dist/"
+          python3 "$GITHUB_WORKSPACE/platforms/uvk6-v3/validate-image.py" "$GITHUB_WORKSPACE/v3-dist/TripleMarine-UVK6-V3-BENCH-NO-TX.bin"
+          cp "$GITHUB_WORKSPACE/platforms/uvk6-v3/BENCH.md" "$GITHUB_WORKSPACE/v3-dist/README.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TripleMarine-UVK6-V3-BENCH-${{ github.sha }}
+          path: v3-dist/
+          if-no-files-found: error
