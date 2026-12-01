@@ -1,0 +1,31 @@
+name: V3 PY32F071 integration
+on:
+  push:
+    branches: ['feature/multiplatform-uvk6-v3']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile-core:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: armel/uv-k1-k5v3-firmware-custom
+          ref: 83bb4dc1c441c14070b93833dd036eac1937313e
+          path: v3-reference
+          persist-credentials: false
+      - name: Install compiler
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build
+      - name: Compile reference platform (not Triple Marine)
+        working-directory: v3-reference
+        run: |
+          cmake --preset Custom
+          cmake --build --preset Custom -j2
+      - name: Compile Triple Marine portable objects for Cortex-M0+
+        run: |
+          cmake -S platforms/uvk6-v3 -B build-v3-core -G Ninja -DCMAKE_TOOLCHAIN_FILE="$PWD/v3-reference/cmake/gcc-arm-none-eabi.cmake"
+          cmake --build build-v3-core
+      - name: Inspect portable archive
+        run: arm-none-eabi-size build-v3-core/libtriple_v3_core.a
