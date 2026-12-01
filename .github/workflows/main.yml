@@ -1,4 +1,4 @@
-name: Triple EXP041 parallel SYL
+name: Triple EXP082 SQL
 on:
   push:
     branches: [main, 'test/**']
@@ -34,7 +34,7 @@ jobs:
           cp f4hwn artifacts/firmware.elf
           cp f4hwn.map artifacts/firmware.map
           cp f4hwn.bin artifacts/firmware.bin
-          cp f4hwn.packed.bin artifacts/UVK6_SYL_EXP_041.packed.bin
+          cp f4hwn.packed.bin artifacts/UVK6_SQL_EXP_082.packed.bin
           (cd artifacts && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v5
         if: always()
