@@ -1,7 +1,7 @@
 name: Triple EXP038 stability
 on:
   push:
-    branches: [main, 'test/**']
+    branches: [main, 'test/**', 'feature/multiplatform-uvk6-v3', 'feature/radtel-tr880g']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -28,18 +28,18 @@ jobs:
           python3 -m py_compile tools/tdr4_collect.py
           make host-test 2>&1 | tee test.log
           make clean
-          make -j2 2>&1 | tee build.log
+          make -j2 RADIO_TARGET=uvk6-v1 2>&1 | tee build.log
           arm-none-eabi-size f4hwn | tee size.log
           mkdir -p artifacts
           cp f4hwn artifacts/firmware.elf
           cp f4hwn.map artifacts/firmware.map
           cp f4hwn.bin artifacts/firmware.bin
-          cp f4hwn.packed.bin artifacts/UVK6_STABILITY_EXP_038.packed.bin
+          cp f4hwn.packed.bin artifacts/UVK6_V1_REGRESSION.packed.bin
           (cd artifacts && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: RX-TX-${{ github.sha }}
+          name: UVK6-V1-RX-TX-${{ github.sha }}
           path: |
             artifacts/
             build.log
