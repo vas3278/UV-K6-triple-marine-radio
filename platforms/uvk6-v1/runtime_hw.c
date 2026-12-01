@@ -1,5 +1,6 @@
 #include "triple/runtime_hw.h"
 #include "triple/platform_io.h"
+#include "triple/storage.h"
 #include "triple/runtime.h"
 #include "triple/rx_store.h"
 #include "triple/user_store.h"
@@ -37,57 +38,10 @@ static TrProbeHw hw;
 static TrProbeIO probe;
 /* AF diagnostic only; keep legacy VOX and detector unchanged. */
 
-/* Reserved legacy user-channel records 0..7; never calibration.
- * Explicit save only: long EXIT while outside menu/edit. */
-#define RX_STORE_A 0x0000u
-#define RX_STORE_B 0x0040u
-static uint32_t store_seq;
-static unsigned store_bank;
-static uint32_t user_seq;
-static unsigned user_bank;
-static uint16_t user_addr(unsigned bank){return bank?TR_USER_BANK_B:TR_USER_BANK_A;}
-static bool user_check(unsigned bank,uint8_t h[32]){
- uint16_t a=user_addr(bank);uint8_t b[24];TrUserChannel ch;
- EEPROM_ReadBuffer(a,h,32);
- if(tr_store_get(h,4)!=0x37525355u||h[8]>TR_USER_MAX)return false;
- uint32_t crc=tr_user_crc_add(~0u,h+4,24);
- for(unsigned i=0;i<h[8];i++){EEPROM_ReadBuffer(a+32+i*24,b,24);if(!tr_user_decode(b,&ch))return false;crc=tr_user_crc_add(crc,b,24);}
- return ~crc==tr_store_get(h+28,4);
-}
-static void user_load(void){
- uint8_t a[32],b[32],rec[24];bool va=user_check(0,a),vb=user_check(1,b);
- if(!va&&!vb)return;
- user_bank=vb&&(!va||(int32_t)(tr_store_get(b+4,4)-tr_store_get(a+4,4))>0);
- const uint8_t *h=user_bank?b:a;user_seq=tr_store_get(h+4,4);gTriple.user_count=h[8];
- for(unsigned i=0;i<h[8];i++){EEPROM_ReadBuffer(user_addr(user_bank)+32+i*24,rec,24);tr_user_decode(rec,&gTriple.users[i]);}
- for(unsigned i=0;i<TR_COUNT;i++){if(h[9+i]<gTriple.user_count){bool enabled=gTriple.slot[i].rx_enabled;tr_user_select(&gTriple,i,h[9+i]);gTriple.slot[i].rx_enabled=enabled;}}
-}
-static bool user_save(void){
- unsigned bank=user_bank^1u;uint16_t a=user_addr(bank);uint8_t h[32]={0},b[24],check[32];
- tr_store_put(h,4,0x37525355u);tr_store_put(h+4,4,user_seq+1);h[8]=gTriple.user_count;
- for(unsigned i=0;i<TR_COUNT;i++)h[9+i]=gTriple.slot[i].mode==TR_MEMORY?gTriple.slot[i].user_index:255;
- uint32_t crc=tr_user_crc_add(~0u,h+4,24);
- uint8_t invalid[8]={0};EEPROM_WriteBuffer(a,invalid);
- for(unsigned i=0;i<h[8];i++){tr_user_encode(b,&gTriple.users[i]);crc=tr_user_crc_add(crc,b,24);for(unsigned j=0;j<24;j+=8)EEPROM_WriteBuffer(a+32+i*24+j,b+j);}
- tr_store_put(h+28,4,~crc);for(unsigned j=8;j<32;j+=8)EEPROM_WriteBuffer(a+j,h+j);EEPROM_WriteBuffer(a,h);
- if(!user_check(bank,check)||memcmp(h,check,32))return false;
- user_bank=bank;user_seq++;return true;
-}
-static void store_load(void){
- uint8_t a[64],b[64];
- EEPROM_ReadBuffer(RX_STORE_A,a,64);EEPROM_ReadBuffer(RX_STORE_B,b,64);
- bool va=tr_store_decode(a,&gTriple);
- if(va){store_seq=tr_store_get(a+4,4);store_bank=0;}
- if((!va||(int32_t)(tr_store_get(b+4,4)-store_seq)>0)&&tr_store_decode(b,&gTriple)){store_seq=tr_store_get(b+4,4);store_bank=1;}
-}
-static bool store_save(void){
- uint8_t b[64],check[64];unsigned bank=store_bank^1u;uint16_t addr=bank?RX_STORE_B:RX_STORE_A;
- tr_store_encode(b,&gTriple,store_seq+1u);
- for(unsigned i=0;i<64;i+=8)EEPROM_WriteBuffer(addr+i,b+i);
- EEPROM_ReadBuffer(addr,check,64);
- if(memcmp(b,check,64))return false;
- store_bank=bank;store_seq++;return true;
-}
+/* V1 physical EEPROM map; retain the legacy eight-byte write granularity. */
+static void storage_read(void *ctx,uint32_t a,uint8_t *b,unsigned n){(void)ctx;EEPROM_ReadBuffer(a,b,n);}
+static void storage_write(void *ctx,uint32_t a,const uint8_t *b){(void)ctx;uint8_t data[8];memcpy(data,b,8);EEPROM_WriteBuffer(a,data);}
+static TrStorage storage={.read=storage_read,.write8=storage_write,.rx_addr={0,0x40},.user_addr={TR_USER_BANK_A,TR_USER_BANK_B}};
 /* Keep the demodulator running while the external speaker path is muted.
  * The software detector owns audio gating; hardware SQL uses base SQL=0. */
 static TrMod active_mod;
@@ -300,7 +254,7 @@ static const TrPlatformIO platform={
  .rx={mute,tune,sample,0,carrier},.tx={&gTriple,tx_start,tx_active,tx_stop}
 };
 _Noreturn void TRIPLE_Run(void){
- TRIPLE_InitOnce();store_load();user_load();tr_runtime_init(&runtime);runtime.tx.tone=tx_tone;tr_probe_hw_init(&hw,&probe);
+ TRIPLE_InitOnce();tr_storage_store_load(&storage,&gTriple);tr_storage_user_load(&storage,&gTriple);tr_runtime_init(&runtime);runtime.tx.tone=tx_tone;tr_probe_hw_init(&hw,&probe);
  mute(0,true);BK4819_SetupPowerAmplifier(0,0);BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
  const TrTxIO tx_io=platform.tx;
  uint32_t battery_ms=0;unsigned battery_index=0;
@@ -310,7 +264,7 @@ _Noreturn void TRIPLE_Run(void){
  int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;uint32_t t=probe.clock_us(probe.ctx);
  if(ms-battery_ms>=125u){battery_ms=ms;uint32_t at=probe.clock_us(probe.ctx);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);if(gTriple.telemetry)adc_us=probe.clock_us(probe.ctx)-at;}
  TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&io,&tx_io,t,ms,key,raw,platform.tx_inhibit(platform.ctx));
- if(ev==EV_SAVE){mute(0,true);tx_stop(0);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);runtime.notice=(user_save()&&store_save())?1:2;runtime.notice_since=ms;}
+ if(ev==EV_SAVE){mute(0,true);tx_stop(0);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);runtime.notice=(tr_storage_user_save(&storage,&gTriple)&&tr_storage_store_save(&storage,&gTriple))?1:2;runtime.notice_since=ms;}
  led_tick(ms);
  if(gTriple.telemetry){
  tick_us=probe.clock_us(probe.ctx)-t;tr_timing_add(&tr_diag_tick,tick_us);
