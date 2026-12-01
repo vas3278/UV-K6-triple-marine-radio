@@ -81,6 +81,18 @@ ENABLE_OVERLAY                  ?= 0
 ENABLE_LTO                      ?= 1
 ENABLE_EXPERIMENTAL_CLFAGS      ?= 1
 
+# Hardware selector: legacy UV-K5/K6 v1 is the only currently supported MCU.
+# UV-K6 V3 uses PY32F071 and requires a separate BSP, startup and linker script.
+# Fail closed: never produce a DP32G030 image with a V3 product label.
+RADIO_TARGET ?= uvk6-v1
+SUPPORTED_RADIO_TARGETS := uvk6-v1 uvk6-v3
+ifeq ($(filter $(RADIO_TARGET),$(SUPPORTED_RADIO_TARGETS)),)
+$(error Unsupported RADIO_TARGET='$(RADIO_TARGET)'; choose uvk6-v1 or uvk6-v3)
+endif
+ifeq ($(RADIO_TARGET),uvk6-v3)
+$(error UV-K6 V3 (PY32F071) port is not implemented yet; DP32G030 firmware must not be flashed on V3)
+endif
+
 #############################################################
 
 ifeq ($(ENABLE_FEAT_F4HWN),1)
