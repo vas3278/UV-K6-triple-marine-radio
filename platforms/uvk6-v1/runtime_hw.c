@@ -1,4 +1,5 @@
 #include "triple/runtime_hw.h"
+#include "triple/loop.h"
 #include "triple/platform_io.h"
 #include "triple/storage.h"
 #include "triple/telemetry.h"
@@ -264,12 +265,12 @@ _Noreturn void TRIPLE_Run(void){
  mute(0,true);BK4819_SetupPowerAmplifier(0,0);BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
  const TrTxIO tx_io=platform.tx;
  uint32_t battery_ms=0;unsigned battery_index=0;
- const TrRxIO io=platform.rx;uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool light_manual=false;uint32_t light_since=0,light_manual_since=0;unsigned page=8;
- for(;;){uint32_t us=probe.clock_us(probe.ctx);uint32_t delta=us-last;last=us;if(gTriple.telemetry){loop_last=delta;if(delta>loop_max)loop_max=delta;}ms+=delta/1000;rem+=delta%1000;ms+=rem/1000;rem%=1000;
- if(us-keys>=5000u){keys=us;uint32_t kt=probe.clock_us(probe.ctx);TrKey k=platform.poll_keys(platform.ctx,&raw);if(k!=candidate){candidate=k;key_since=ms;}else if(ms-key_since>=20u)key=candidate;if(gTriple.telemetry)key_us=probe.clock_us(probe.ctx)-kt;}
+ const TrRxIO io=platform.rx;TrLoop loop;tr_loop_init(&loop,platform.clock_us(platform.ctx));uint32_t draw=0;unsigned page=8;
+ for(;;){uint32_t us=platform.clock_us(platform.ctx);uint32_t delta=tr_loop_clock(&loop,us),ms=loop.ms;if(gTriple.telemetry){loop_last=delta;if(delta>loop_max)loop_max=delta;}
+ if(tr_loop_keys_due(&loop,us)){uint32_t kt=platform.clock_us(platform.ctx);uint8_t raw=0;TrKey k=platform.poll_keys(platform.ctx,&raw);tr_loop_key(&loop,k,raw);if(gTriple.telemetry)key_us=platform.clock_us(platform.ctx)-kt;}
  int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;uint32_t t=probe.clock_us(probe.ctx);
  if(ms-battery_ms>=125u){battery_ms=ms;uint32_t at=probe.clock_us(probe.ctx);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);if(gTriple.telemetry)adc_us=probe.clock_us(probe.ctx)-at;}
- TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&io,&tx_io,t,ms,key,raw,platform.tx_inhibit(platform.ctx));
+ TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&io,&tx_io,t,ms,loop.key,loop.raw,platform.tx_inhibit(platform.ctx));
  if(ev==EV_SAVE){mute(0,true);tx_stop(0);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);runtime.notice=(tr_storage_user_save(&storage,&gTriple)&&tr_storage_store_save(&storage,&gTriple))?1:2;runtime.notice_since=ms;}
  led_tick(ms);
  if(gTriple.telemetry){
@@ -286,15 +287,8 @@ _Noreturn void TRIPLE_Run(void){
 #endif
  if(gTriple.telemetry&&runtime.rx.phase==TR_SETTLE && (oldslot!=runtime.rx.slot||oldphase!=TR_SETTLE) && runtime.rx.slot==0){if(have_a)tr_timing_add(&tr_diag_cycle,t-last_a);last_a=t;have_a=true;}
  if(runtime.rx.phase==TR_IDLE||runtime.rx.phase==TR_MONITOR)have_sample=false;
- /* Independent backlight timers, wrapping monotonic milliseconds. */
- if(key!=KNONE || raw!=0u)light_since=ms;
- if(gTriple.signal_light&&!tx_on)for(unsigned i=0;i<3;i++)if(gTriple.slot[i].rx_enabled&&runtime.q[i].signal&&ms-runtime.q[i].last_signal_ms<1000u)light_since=ms;
- if(ev==EV_LIGHT){light_manual=true;light_manual_since=ms;}
- if(light_manual&&ms-light_manual_since>=120000u)light_manual=false;
- bool active=light_manual||ms-light_since<(uint32_t)gTriple.light_time*1000u;
- uint8_t target=active?8:0;
- platform.backlight(platform.ctx,target);
- if(runtime.rx.phase==TR_IDLE || runtime.rx.phase==TR_ZERO || runtime.rx.phase==TR_MONITOR || (runtime.rx.phase==TR_ACTIVE && (uint32_t)(t-runtime.rx.window.start)<500u) || (runtime.rx.phase==TR_SETTLE && us-runtime.rx.since<2000u)){
+ platform.backlight(platform.ctx,tr_loop_light(&loop,&gTriple,&runtime,ev,tx_on));
+ if(tr_loop_display_due(&runtime,us,t)){
  if(page==8 && ms-draw>=100u){draw=ms;uint32_t rt=probe.clock_us(probe.ctx);TrDisplayView v;tr_runtime_view(&runtime,&gTriple,ms,platform.battery_level(platform.ctx),&v);tr_display_split(gStatusLine,gFrameBuffer,&v);page=0;if(gTriple.telemetry)render_us=probe.clock_us(probe.ctx)-rt;}
  if(page<8){uint32_t lcd_start=probe.clock_us(probe.ctx);platform.display_page(platform.ctx,page,page==0?gStatusLine:gFrameBuffer[page-1]);page++;if(gTriple.telemetry){lcd_us=probe.clock_us(probe.ctx)-lcd_start;tr_timing_add(&tr_diag_lcd,lcd_us);} }
  }
