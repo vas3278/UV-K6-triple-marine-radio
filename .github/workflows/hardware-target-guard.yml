@@ -1,7 +1,7 @@
 name: Hardware target guard
 on:
   push:
-    branches: ['feature/multiplatform-uvk6-v3']
+    branches: ['feature/multiplatform-uvk6-v3', 'feature/radtel-tr880g']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -26,4 +26,6 @@ jobs:
             echo "Unsafe: unsupported Radtel target accepted"
             exit 1
           fi
-          grep -q 'Unsupported RADIO_TARGET' radtel.log
+          grep -q 'RADTEL TR-880G port is not implemented' radtel.log
+          make host-test
+
