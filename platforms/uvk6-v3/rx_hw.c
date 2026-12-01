@@ -32,7 +32,16 @@ static void configure_rx(TrMod mod){
  if(!rx_config_valid || active_mod!=mod){
   BK4819_SetFilterBandwidth(mod==TR_FMW?BK4819_FILTER_BW_WIDE:BK4819_FILTER_BW_NARROW,false);
  }
- BK4819_SetAF(am?BK4819_AF_AM:BK4819_AF_FM);
+ /* V3 BK4829 AM demodulator sequence from pinned RADIO_SetModulation. */
+ if(!rx_config_valid||(active_mod==TR_AM)!=am){
+  uint16_t reg=BK4819_ReadRegister(0x31);
+  BK4819_WriteRegister(0x31,am?(reg|1u):(reg&0xfffeu));
+  BK4819_WriteRegister(0x42,am?0x6f5c:0x6b5a);
+  BK4819_WriteRegister(0x2a,am?0x7434:0x7400);
+  if(!am){BK4819_WriteRegister(0x2b,0);BK4819_WriteRegister(0x2f,0x9890);}
+  BK4819_WriteRegister(0x54,0x9009);BK4819_WriteRegister(0x55,0x31a9);
+ }
+ BK4819_SetAF(BK4819_AF_FM);
  active_mod=mod;rx_config_valid=true;
 }
 
