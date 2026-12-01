@@ -10,13 +10,13 @@
 #include "flash_hw.h"
 #include "storage_bridge.h"
 #include "board.h"
+#include "driver/st7565.h"
 #include "helper/battery.h"
 #include <string.h>
 static TrPlatformIO platform;
 static TrRuntime runtime;
 static TrV3Storage storage;
 static TrTelemetryMetrics metrics;
-static uint8_t screen[8][128];
 static uint32_t frame[TR_TDR4_WORDS],seq,frame_ms;
 static size_t frame_pos=sizeof frame;
 static uint32_t baud;
@@ -98,8 +98,8 @@ _Noreturn void tr_v3_run(void){
   led_tick(ms);
   platform.backlight(0,tr_loop_light(&loop,&gTriple,&runtime,ev,tx));
   if(tr_loop_display_due(&runtime,us,t)){
-   if(page==8&&ms-draw>=100u){draw=ms;uint32_t r=platform.clock_us(0);TrDisplayView view;tr_runtime_view(&runtime,&gTriple,ms,platform.battery_level(0),&view);tr_display(screen,&view);page=0;metrics.render_us=platform.clock_us(0)-r;}
-   if(page<8){uint32_t l=platform.clock_us(0);platform.display_page(0,page,screen[page]);page++;metrics.lcd_us=platform.clock_us(0)-l;tr_timing_add(&metrics.tr_diag_lcd,metrics.lcd_us);}
+   if(page==8&&ms-draw>=100u){draw=ms;uint32_t r=platform.clock_us(0);TrDisplayView view;tr_runtime_view(&runtime,&gTriple,ms,platform.battery_level(0),&view);tr_display_split(gStatusLine,gFrameBuffer,&view);page=0;metrics.render_us=platform.clock_us(0)-r;}
+   if(page<8){uint32_t l=platform.clock_us(0);platform.display_page(0,page,page==0?gStatusLine:gFrameBuffer[page-1]);page++;metrics.lcd_us=platform.clock_us(0)-l;tr_timing_add(&metrics.tr_diag_lcd,metrics.lcd_us);}
   }
   uint32_t u=platform.clock_us(0);diag(ms);metrics.uart_us=platform.clock_us(0)-u;
  }
