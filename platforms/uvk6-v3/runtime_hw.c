@@ -9,6 +9,7 @@
 #include "uart_hw.h"
 #include "flash_hw.h"
 #include "storage_bridge.h"
+#include "bench_guard.h"
 #include "board.h"
 #include "driver/st7565.h"
 #include "helper/battery.h"
@@ -77,7 +78,7 @@ _Noreturn void tr_v3_run(void){
   if(ms-battery_ms>=125u){battery_ms=ms;uint32_t t=platform.clock_us(0);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);metrics.adc_us=platform.clock_us(0)-t;}
   int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;
   uint32_t t=platform.clock_us(0);
-  TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&platform.rx,&platform.tx,t,ms,loop.key,loop.raw,platform.tx_inhibit(0));
+  TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&platform.rx,&platform.tx,t,ms,loop.key,loop.raw,tr_v3_runtime_inhibit(platform.tx_inhibit(0),loop.raw,runtime.tx.phase));
   if(ev==EV_SAVE){
    platform.tx.stop(platform.tx.ctx);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;
    tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);
