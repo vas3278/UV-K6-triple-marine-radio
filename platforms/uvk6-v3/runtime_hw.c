@@ -20,6 +20,24 @@ static uint8_t screen[8][128];
 static uint32_t frame[TR_TDR4_WORDS],seq,frame_ms;
 static size_t frame_pos=sizeof frame;
 static uint32_t baud;
+static void led_tick(uint32_t ms){
+ if(platform.tx.active(platform.tx.ctx)){platform.led(0,2);return;}
+ if(!gTriple.led_mode){platform.led(0,0);return;}
+ if(runtime.rx.phase==TR_ACTIVE||runtime.rx.phase==TR_MONITOR||runtime.rx.phase==TR_ZERO){platform.led(0,1);return;}
+ if(gTriple.led_mode==1){platform.led(0,0);return;}
+ unsigned span=(unsigned)gTriple.led_cycle*250u,pulse=gTriple.led_pulse,small=pulse*7u/3u;
+ unsigned i=(ms%(span*4u))/span,t=ms%span;
+ unsigned yellow=span*3u/5u;if(small*2u+pulse>yellow)small=(yellow-pulse)/2u;
+ unsigned second=yellow+small;if(second+pulse>span)second=span-pulse;
+ uint8_t state=0;
+ if(i<3&&gTriple.slot[i].rx_enabled&&runtime.q[i].signal&&ms-runtime.q[i].last_signal_ms<1000u){
+  if(t/small<=i&&t%small<pulse)state=1;
+  else if(t>=yellow&&t<yellow+pulse)state=3;
+  else if(t>=second&&t<second+pulse&&runtime.rx.tone_blocked[i])state=3;
+ }
+ platform.led(0,state);
+}
+
 static void diag(uint32_t ms){
  if(!gTriple.telemetry){frame_pos=sizeof frame;return;}
  uint32_t wanted=tr_uart_baud(gTriple.baud_index);
@@ -49,13 +67,15 @@ _Noreturn void tr_v3_run(void){
  if(storage_ok){tr_storage_store_load(&storage.store,&gTriple);tr_storage_user_load(&storage.store,&gTriple);}
  TrLoop loop;tr_loop_init(&loop,platform.clock_us(0));
  uint32_t battery_ms=0,draw=0;unsigned battery_index=0,page=8;
- bool previous_diag=false;
+ bool previous_diag=false,visit_valid[3]={false},have_a=false;
+ uint32_t visit_start[3]={0},last_a=0;
  for(;;){
   uint32_t us=platform.clock_us(0),delta=tr_loop_clock(&loop,us),ms=loop.ms;
   if(previous_diag!=gTriple.telemetry){previous_diag=gTriple.telemetry;tr_v3_rx_metrics_bind(previous_diag?&metrics:0);}
   metrics.loop_last=delta;if(delta>metrics.loop_max)metrics.loop_max=delta;
   if(tr_loop_keys_due(&loop,us)){uint8_t raw=0;uint32_t t=platform.clock_us(0);TrKey k=platform.poll_keys(0,&raw);tr_loop_key(&loop,k,raw);metrics.key_us=platform.clock_us(0)-t;}
   if(ms-battery_ms>=125u){battery_ms=ms;uint32_t t=platform.clock_us(0);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);metrics.adc_us=platform.clock_us(0)-t;}
+  int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;
   uint32_t t=platform.clock_us(0);
   TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&platform.rx,&platform.tx,t,ms,loop.key,loop.raw,platform.tx_inhibit(0));
   if(ev==EV_SAVE){
@@ -63,9 +83,19 @@ _Noreturn void tr_v3_run(void){
    tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);
    runtime.notice=(storage_ok&&tr_v3_storage_save(&storage,&gTriple,true)&&tr_v3_storage_save(&storage,&gTriple,false))?1:2;runtime.notice_since=ms;
   }
-  metrics.tick_us=platform.clock_us(0)-t;tr_timing_add(&metrics.tr_diag_tick,metrics.tick_us);
+  uint32_t nt=platform.clock_us(0);
+  metrics.tick_us=nt-t;tr_timing_add(&metrics.tr_diag_tick,metrics.tick_us);
+  int ns=runtime.rx.slot;
+  if(gTriple.telemetry){
+   if(oldslot>=0&&oldslot<3&&oldslot!=ns&&visit_valid[oldslot])metrics.visit_dwell[oldslot]=nt-visit_start[oldslot];
+   if(ns>=0&&ns<3&&runtime.rx.phase==TR_SETTLE&&(oldslot!=ns||oldphase!=TR_SETTLE)){
+    if(visit_valid[ns]){metrics.visit_period[ns]=nt-visit_start[ns];if(metrics.visit_period[ns]>metrics.visit_max[ns])metrics.visit_max[ns]=metrics.visit_period[ns];}
+    visit_start[ns]=nt;visit_valid[ns]=true;metrics.visit_count[ns]++;
+    if(ns==0){if(have_a)tr_timing_add(&metrics.tr_diag_cycle,nt-last_a);last_a=nt;have_a=true;}
+   }
+  }else{memset(visit_valid,0,sizeof visit_valid);have_a=false;}
   bool tx=platform.tx.active(platform.tx.ctx);
-  platform.led(0,tx?2u:(gTriple.led_mode&&(runtime.rx.phase==TR_ACTIVE||runtime.rx.phase==TR_MONITOR||runtime.rx.phase==TR_ZERO)?1u:0u));
+  led_tick(ms);
   platform.backlight(0,tr_loop_light(&loop,&gTriple,&runtime,ev,tx));
   if(tr_loop_display_due(&runtime,us,t)){
    if(page==8&&ms-draw>=100u){draw=ms;uint32_t r=platform.clock_us(0);TrDisplayView view;tr_runtime_view(&runtime,&gTriple,ms,platform.battery_level(0),&view);tr_display(screen,&view);page=0;metrics.render_us=platform.clock_us(0)-r;}

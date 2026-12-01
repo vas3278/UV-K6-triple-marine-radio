@@ -12,8 +12,9 @@
 #include <string.h>
 static VFO_Info_t tx_vfo;
 static bool tx_on;
+static uint8_t led_state=255;
 void tr_v3_led(void *ctx,uint8_t state){
- (void)ctx;BK4819_ToggleGpioOut(BK4819_GPIO6_PIN2_GREEN,(state&1u)!=0);
+ (void)ctx;if(state==led_state)return;led_state=state;BK4819_ToggleGpioOut(BK4819_GPIO6_PIN2_GREEN,(state&1u)!=0);
  BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED,(state&2u)!=0);
 }
 bool tr_v3_tx_inhibit(void *ctx){
