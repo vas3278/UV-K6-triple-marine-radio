@@ -1,0 +1,30 @@
+#include "flash_hw.h"
+#include "flash_layout.h"
+#include "driver/py25q16.h"
+#if defined(ENABLE_FEAT_F4HWN_EXT_FLASH_RW)
+static bool rd(void *ctx,uint32_t a,void *p,unsigned n){
+ (void)ctx;if(!p||!tr_v3_flash_range(a,n))return false;
+ PY25Q16_ReadBufferPhysical(a,p,n);return true;
+}
+#if defined(TR_V3_VERIFIED_FLASH_LAYOUT)
+static bool er(void *ctx,uint32_t a){
+ (void)ctx;if(a%TR_V3_SECTOR||!tr_v3_flash_range(a,TR_V3_SECTOR))return false;
+ PY25Q16_SectorErasePhysical(a);return true;
+}
+static bool pg(void *ctx,uint32_t a,const void *p,unsigned n){
+ (void)ctx;if(!p||!tr_v3_flash_range(a,n)||n>256u-a%256u)return false;
+ PY25Q16_WriteBufferPhysical(a,p,n);return true;
+}
+#endif
+#endif
+bool tr_v3_flash_bind(TrNorIO *io){
+ if(!io)return false;
+ *io=(TrNorIO){0};
+#if defined(ENABLE_FEAT_F4HWN_EXT_FLASH_RW)
+ io->read=rd;
+#if defined(TR_V3_VERIFIED_FLASH_LAYOUT)
+ io->erase=er;io->program=pg;return true;
+#endif
+#endif
+ return false;
+}

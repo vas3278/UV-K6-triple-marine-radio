@@ -22,7 +22,7 @@ jobs:
         working-directory: v3-reference
         run: |
           python3 -c 'from pathlib import Path; p=Path("App/scheduler.c"); s=p.read_text(); old="#if defined(ENABLE_FEAT_F4HWN_OVERLAY_APPS) || defined(ENABLE_FEAT_F4HWN_K5VIEWER)\nuint32_t SCHEDULER_GetTick10ms"; assert old in s; p.write_text(s.replace(old,"#if 1\nuint32_t SCHEDULER_GetTick10ms",1))'
-          printf '\nadd_library(triple_v3_ui OBJECT EXCLUDE_FROM_ALL "%s/platforms/uvk6-v3/ui.c" "%s/platforms/uvk6-v3/probe_hw.c" "%s/platforms/uvk6-v3/rx_hw.c" "%s/platforms/uvk6-v3/uart_hw.c")\ntarget_link_libraries(triple_v3_ui PRIVATE App Core)\ntarget_include_directories(triple_v3_ui PRIVATE "%s/App" "%s")\n' "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$PWD" "$GITHUB_WORKSPACE" >> CMakeLists.txt
+          printf '\nadd_library(triple_v3_ui OBJECT EXCLUDE_FROM_ALL "%s/platforms/uvk6-v3/ui.c" "%s/platforms/uvk6-v3/probe_hw.c" "%s/platforms/uvk6-v3/rx_hw.c" "%s/platforms/uvk6-v3/uart_hw.c" "%s/platforms/uvk6-v3/flash_hw.c" "%s/platforms/uvk6-v3/nor_store.c")\ntarget_link_libraries(triple_v3_ui PRIVATE App Core)\ntarget_include_directories(triple_v3_ui PRIVATE "%s/App" "%s")\n' "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$PWD" "$GITHUB_WORKSPACE" >> CMakeLists.txt
           cmake --preset Custom
           cmake --build --preset Custom -j2
           cmake --build build/Custom --target triple_v3_ui -j2
