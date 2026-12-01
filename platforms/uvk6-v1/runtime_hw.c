@@ -1,6 +1,7 @@
 #include "triple/runtime_hw.h"
 #include "triple/platform_io.h"
 #include "triple/storage.h"
+#include "triple/telemetry.h"
 #include "triple/runtime.h"
 #include "triple/rx_store.h"
 #include "triple/user_store.h"
@@ -88,27 +89,32 @@ static void diag_config(void){
 }
 static void diag_poll(uint32_t ms){
  if(frame_pos==sizeof frame && ms-frame_last>=50u){
-  frame_last=ms;TrScheduler *r=&runtime.rx;unsigned i=r->trace_slot;
-  if(i>=3)i=0;
-  TrProbeSample p=r->diag_raw[i];
-  frame[0]=0x34524454u;frame[1]=++frame_seq;frame[2]=ms;
-  frame[3]=r->hz[i];frame[4]=p.rssi|((uint32_t)p.voice<<16);
-  frame[5]=p.noise|((uint32_t)p.glitch<<8)|((uint32_t)r->phase<<16)|((uint32_t)(r->slot+1)<<24);
-  frame[6]=i|((uint32_t)gTriple.slot[i].sql<<8)|((uint32_t)gTriple.syl<<16)|((uint32_t)runtime.q[i].open<<17);
-  frame[7]=r->diag_seq[i];frame[8]=r->trace_count;
-  frame[9]=r->diag_ms[i];frame[10]=tr_diag_missed;frame[11]=tr_diag_late;
-  frame[12]=r->trace_seq;frame[13]=r->trace_flags|((uint32_t)r->trace_count<<8)|((uint32_t)r->trace_slot<<16);
-  memcpy(&frame[14],&r->trace_features,7*sizeof(float));memcpy(&frame[21],r->trace_bg,3*sizeof(float));memcpy(&frame[24],&r->trace_acc,sizeof(float));
-  frame[25]=r->trace_af_last|((uint32_t)r->trace_af_lo<<8)|((uint32_t)r->trace_af_hi<<16);
-  frame[26]=r->trace_af_total;frame[27]=r->trace_af_samples;frame[28]=r->trace_seq;
-  for(unsigned j=0;j<3;j++){frame[29+j]=visit_period[j];frame[32+j]=visit_dwell[j];frame[35+j]=visit_max[j];frame[38+j]=visit_count[j];}
-  frame[41]=loop_last;frame[42]=loop_max;frame[43]=tune_us;frame[44]=read_us;frame[45]=lcd_us;frame[46]=tick_us;frame[47]=uart_us;frame[48]=render_us;frame[49]=adc_us;frame[50]=key_us;
-  frame[51]=tr_diag_gap.min;frame[52]=tr_diag_gap.max;frame[53]=tr_diag_read.max;frame[54]=tr_diag_tune.max;frame[55]=tr_diag_tick.max;frame[56]=tr_diag_lcd.max;frame[57]=uart_skipped;
-  frame[58]=((uint32_t)r->received_type[i]<<2)|((uint32_t)r->received_code[i]<<24)|r->tone_match|((uint32_t)r->tone_wait<<1)|((uint32_t)r->tone_type[i]<<8)|((uint32_t)r->tone_code[i]<<16);
-  frame[59]=r->tone_wait?probe.clock_us(probe.ctx)-r->tone_since:0;
-  frame[60]=r->window.count;frame[61]=r->slot>=0?probe.clock_us(probe.ctx)-r->since:0;
-  frame[62]=tr_diag_cycle.max;frame[63]=tr_diag_gap.count;
-  frame[64]=~tr_user_crc_add(~0u,(const uint8_t*)frame,64*4);
+  frame_last=ms;
+  TrTelemetryMetrics d={
+   .loop_last=loop_last,
+   .loop_max=loop_max,
+   .tune_us=tune_us,
+   .read_us=read_us,
+   .lcd_us=lcd_us,
+   .tick_us=tick_us,
+   .uart_us=uart_us,
+   .render_us=render_us,
+   .adc_us=adc_us,
+   .key_us=key_us,
+   .uart_skipped=uart_skipped,
+   .tr_diag_missed=tr_diag_missed,.tr_diag_late=tr_diag_late,
+   .tr_diag_gap=tr_diag_gap,
+   .tr_diag_read=tr_diag_read,
+   .tr_diag_tune=tr_diag_tune,
+   .tr_diag_tick=tr_diag_tick,
+   .tr_diag_lcd=tr_diag_lcd,
+   .tr_diag_cycle=tr_diag_cycle,
+  };
+  memcpy(d.visit_period,visit_period,sizeof visit_period);
+  memcpy(d.visit_dwell,visit_dwell,sizeof visit_dwell);
+  memcpy(d.visit_max,visit_max,sizeof visit_max);
+  memcpy(d.visit_count,visit_count,sizeof visit_count);
+  tr_tdr4_encode(frame,++frame_seq,ms,&runtime,&gTriple,&d,probe.clock_us,probe.ctx);
   frame_pos=0;
  }
  if(frame_pos<sizeof frame&&ms-frame_last>=50u){uart_skipped+=(ms-frame_last)/50u;frame_last=ms;}
