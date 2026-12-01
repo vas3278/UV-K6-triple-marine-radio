@@ -1,8 +1,8 @@
 #ifndef TR_V3_STORAGE_BRIDGE_H
 #define TR_V3_STORAGE_BRIDGE_H
 #include "nor_store.h"
-#include "triple/storage.h"
-#include "triple/user_store.h"
+#include "../../triple/storage.h"
+#include "../../triple/user_store.h"
 typedef struct {
  TrStorage store;
  TrNorIO io;
