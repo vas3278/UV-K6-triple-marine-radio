@@ -1,4 +1,5 @@
 #include "triple/runtime_hw.h"
+#include "triple/platform_io.h"
 #include "triple/runtime.h"
 #include "triple/rx_store.h"
 #include "triple/user_store.h"
@@ -280,17 +281,35 @@ static void tx_stop(void *ctx){
  BK4819_RX_TurnOn();rx_config_valid=false;tx_on=false;have_sample=false;
 }
 static TrKey keymap(KEY_Code_t k){if(k<=KEY_9)return (TrKey)k;switch(k){case KEY_MENU:return KM;case KEY_UP:return KUP;case KEY_DOWN:return KDOWN;case KEY_EXIT:return KEXIT;case KEY_STAR:return KSTAR;case KEY_F:return KF;default:return KNONE;}}
+/* V1 peripheral adapters; retain existing timing and calibration. */
+static uint32_t hal_clock(void *ctx){(void)ctx;return probe.clock_us(probe.ctx);}
+static TrKey hal_keys(void *ctx,uint8_t *raw){(void)ctx;return keymap(KEYBOARD_PollTriple(raw));}
+static unsigned hal_battery(void *ctx){(void)ctx;return gBatteryDisplayLevel;}
+static bool hal_inhibit(void *ctx){(void)ctx;return tx_inhibit();}
+static void hal_light(void *ctx,uint8_t target){(void)ctx;gBacklightCountdown_500ms=0;if(BACKLIGHT_GetBrightness()!=target)BACKLIGHT_SetBrightness(target);}
+static bool hal_page(void *ctx,unsigned page,const uint8_t data[128]){
+ (void)ctx;
+ if(page>=8)return false;
+ if(page==0){if(data!=gStatusLine)memcpy(gStatusLine,data,128);ST7565_BlitStatusLine();}
+ else{if(data!=gFrameBuffer[page-1])memcpy(gFrameBuffer[page-1],data,128);ST7565_BlitLine(page-1);}
+ return true;
+}
+static const TrPlatformIO platform={
+ .clock_us=hal_clock,.poll_keys=hal_keys,.battery_level=hal_battery,
+ .tx_inhibit=hal_inhibit,.backlight=hal_light,.display_page=hal_page,
+ .rx={mute,tune,sample,0,carrier},.tx={&gTriple,tx_start,tx_active,tx_stop}
+};
 _Noreturn void TRIPLE_Run(void){
  TRIPLE_InitOnce();store_load();user_load();tr_runtime_init(&runtime);runtime.tx.tone=tx_tone;tr_probe_hw_init(&hw,&probe);
  mute(0,true);BK4819_SetupPowerAmplifier(0,0);BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
- const TrTxIO tx_io={&gTriple,tx_start,tx_active,tx_stop};
+ const TrTxIO tx_io=platform.tx;
  uint32_t battery_ms=0;unsigned battery_index=0;
- const TrRxIO io={mute,tune,sample,0,carrier};uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool light_manual=false;uint32_t light_since=0,light_manual_since=0;unsigned page=8;
+ const TrRxIO io=platform.rx;uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool light_manual=false;uint32_t light_since=0,light_manual_since=0;unsigned page=8;
  for(;;){uint32_t us=probe.clock_us(probe.ctx);uint32_t delta=us-last;last=us;if(gTriple.telemetry){loop_last=delta;if(delta>loop_max)loop_max=delta;}ms+=delta/1000;rem+=delta%1000;ms+=rem/1000;rem%=1000;
- if(us-keys>=5000u){keys=us;uint32_t kt=probe.clock_us(probe.ctx);TrKey k=keymap(KEYBOARD_PollTriple(&raw));if(k!=candidate){candidate=k;key_since=ms;}else if(ms-key_since>=20u)key=candidate;if(gTriple.telemetry)key_us=probe.clock_us(probe.ctx)-kt;}
+ if(us-keys>=5000u){keys=us;uint32_t kt=probe.clock_us(probe.ctx);TrKey k=platform.poll_keys(platform.ctx,&raw);if(k!=candidate){candidate=k;key_since=ms;}else if(ms-key_since>=20u)key=candidate;if(gTriple.telemetry)key_us=probe.clock_us(probe.ctx)-kt;}
  int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;uint32_t t=probe.clock_us(probe.ctx);
  if(ms-battery_ms>=125u){battery_ms=ms;uint32_t at=probe.clock_us(probe.ctx);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);if(gTriple.telemetry)adc_us=probe.clock_us(probe.ctx)-at;}
- TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&io,&tx_io,t,ms,key,raw,tx_inhibit());
+ TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&io,&tx_io,t,ms,key,raw,platform.tx_inhibit(platform.ctx));
  if(ev==EV_SAVE){mute(0,true);tx_stop(0);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);runtime.notice=(user_save()&&store_save())?1:2;runtime.notice_since=ms;}
  led_tick(ms);
  if(gTriple.telemetry){
@@ -314,11 +333,10 @@ _Noreturn void TRIPLE_Run(void){
  if(light_manual&&ms-light_manual_since>=120000u)light_manual=false;
  bool active=light_manual||ms-light_since<(uint32_t)gTriple.light_time*1000u;
  uint8_t target=active?8:0;
- gBacklightCountdown_500ms=0;
- if(BACKLIGHT_GetBrightness()!=target)BACKLIGHT_SetBrightness(target);
+ platform.backlight(platform.ctx,target);
  if(runtime.rx.phase==TR_IDLE || runtime.rx.phase==TR_ZERO || runtime.rx.phase==TR_MONITOR || (runtime.rx.phase==TR_ACTIVE && (uint32_t)(t-runtime.rx.window.start)<500u) || (runtime.rx.phase==TR_SETTLE && us-runtime.rx.since<2000u)){
- if(page==8 && ms-draw>=100u){draw=ms;uint32_t rt=probe.clock_us(probe.ctx);TrDisplayView v;tr_runtime_view(&runtime,&gTriple,ms,gBatteryDisplayLevel,&v);tr_display_split(gStatusLine,gFrameBuffer,&v);page=0;if(gTriple.telemetry)render_us=probe.clock_us(probe.ctx)-rt;}
- if(page<8){uint32_t lcd_start=probe.clock_us(probe.ctx);if(page==0)ST7565_BlitStatusLine();else ST7565_BlitLine(page-1);page++;if(gTriple.telemetry){lcd_us=probe.clock_us(probe.ctx)-lcd_start;tr_timing_add(&tr_diag_lcd,lcd_us);} }
+ if(page==8 && ms-draw>=100u){draw=ms;uint32_t rt=probe.clock_us(probe.ctx);TrDisplayView v;tr_runtime_view(&runtime,&gTriple,ms,platform.battery_level(platform.ctx),&v);tr_display_split(gStatusLine,gFrameBuffer,&v);page=0;if(gTriple.telemetry)render_us=probe.clock_us(probe.ctx)-rt;}
+ if(page<8){uint32_t lcd_start=probe.clock_us(probe.ctx);platform.display_page(platform.ctx,page,page==0?gStatusLine:gFrameBuffer[page-1]);page++;if(gTriple.telemetry){lcd_us=probe.clock_us(probe.ctx)-lcd_start;tr_timing_add(&tr_diag_lcd,lcd_us);} }
  }
  }
 }
