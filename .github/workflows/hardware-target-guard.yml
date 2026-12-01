@@ -1,0 +1,29 @@
+name: Hardware target guard
+on:
+  push:
+    branches: ['feature/multiplatform-uvk6-v3']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  target-selection:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate target selection without toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -n RADIO_TARGET=uvk6-v1 all >/dev/null
+          if make -n RADIO_TARGET=uvk6-v3 all >v3.log 2>&1; then
+            echo "Unsafe: V3 was accepted without a dedicated PY32F071 port"
+            exit 1
+          fi
+          grep -q 'PY32F071.*port is not implemented' v3.log
+          if make -n RADIO_TARGET=radtel-tr880g all >radtel.log 2>&1; then
+            echo "Unsafe: unsupported Radtel target accepted"
+            exit 1
+          fi
+          grep -q 'Unsupported RADIO_TARGET' radtel.log
