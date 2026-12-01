@@ -30,5 +30,13 @@ jobs:
         run: |
           cmake -S platforms/uvk6-v3 -B build-v3-core -G Ninja -DCMAKE_TOOLCHAIN_FILE="$PWD/v3-reference/cmake/gcc-arm-none-eabi.cmake"
           cmake --build build-v3-core
+      - name: Link integrated V3 executable (no release artifact)
+        working-directory: v3-reference
+        run: |
+          cp "$GITHUB_WORKSPACE/platforms/uvk6-v3/link-check.cmake" triple-link.cmake
+          printf '\ninclude(triple-link.cmake)\n' >> CMakeLists.txt
+          python3 -c 'from pathlib import Path; p=Path("App/main.c"); s=p.read_text(); old="    BOOT_Mode_t  BootMode = BOOT_GetMode();"; assert old in s; p.write_text(s.replace(old,"    extern void tr_v3_run(void); tr_v3_run();\n"+old,1))'
+          cmake --preset Custom
+          cmake --build --preset Custom -j2
       - name: Inspect portable archive
         run: arm-none-eabi-size build-v3-core/libtriple_v3_core.a
