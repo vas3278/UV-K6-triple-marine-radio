@@ -16,6 +16,8 @@ jobs:
           ref: 83bb4dc1c441c14070b93833dd036eac1937313e
           path: v3-reference
           persist-credentials: false
+      - name: Require all host regressions before publishing any firmware
+        run: make host-test
       - name: Install compiler
         run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build
       - name: Compile reference platform (not Triple Marine)
