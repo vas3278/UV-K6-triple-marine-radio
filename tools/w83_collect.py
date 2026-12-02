@@ -37,7 +37,7 @@ def decode(buf):
         yield r
 def main():
     import serial
-    a=argparse.ArgumentParser();a.add_argument('port');a.add_argument('--baud',type=int,default=230400);a.add_argument('--output',default='w83');a=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('port');a.add_argument('--baud',type=int,default=115200);a.add_argument('--output',default='w83');a=a.parse_args()
     buf=bytearray()
     with serial.Serial(a.port,a.baud,timeout=.1) as ser,open(a.output+'.bin','wb') as raw,open(a.output+'.jsonl','w') as out:
         try:
