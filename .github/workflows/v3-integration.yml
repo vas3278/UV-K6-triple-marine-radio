@@ -17,7 +17,9 @@ jobs:
           path: v3-reference
           persist-credentials: false
       - name: Require all host regressions before publishing any firmware
-        run: make host-test
+        run: |
+          make host-test
+          python3 tools/w83_test.py
       - name: Install compiler
         run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build
       - name: Compile reference platform (not Triple Marine)
@@ -38,16 +40,16 @@ jobs:
           cp "$GITHUB_WORKSPACE/platforms/uvk6-v3/link-check.cmake" triple-link.cmake
           printf '\ninclude(triple-link.cmake)\n' >> CMakeLists.txt
           python3 "$GITHUB_WORKSPACE/platforms/uvk6-v3/prepare-bench.py"
-          cmake --preset Custom -DENABLE_USB=OFF -DENABLE_NO_HEAP=ON -DENABLE_FEAT_F4HWN_EXT_FLASH_RW=OFF -DENABLE_FEAT_F4HWN_MULTIBOOT=OFF -DENABLE_FEAT_F4HWN_FW_ASSETS=OFF -DAUTHOR_STRING_2=TRIPLE -DVERSION_STRING_2=v3-bench -DTARGET=triple-v3-bench
+          cmake --preset Custom -DENABLE_USB=OFF -DENABLE_NO_HEAP=ON -DENABLE_FEAT_F4HWN_EXT_FLASH_RW=OFF -DENABLE_FEAT_F4HWN_MULTIBOOT=OFF -DENABLE_FEAT_F4HWN_FW_ASSETS=OFF -DAUTHOR_STRING_2=TRIPLE -DVERSION_STRING_2=EXP083-V3 -DTARGET=triple-v3-bench
           cmake --build --preset Custom -j2
           arm-none-eabi-size -A build/Custom/triple-v3-bench.elf
           mkdir -p "$GITHUB_WORKSPACE/v3-dist"
-          cp build/Custom/triple-v3-bench.bin "$GITHUB_WORKSPACE/v3-dist/TripleMarine-UVK6-V3-BENCH-NO-TX.bin"
+          cp build/Custom/triple-v3-bench.bin "$GITHUB_WORKSPACE/v3-dist/TripleMarine-UVK6-V3-EXP083-BENCH-NO-TX.bin"
           cp build/Custom/triple-v3-bench.map "$GITHUB_WORKSPACE/v3-dist/"
-          python3 "$GITHUB_WORKSPACE/platforms/uvk6-v3/validate-image.py" "$GITHUB_WORKSPACE/v3-dist/TripleMarine-UVK6-V3-BENCH-NO-TX.bin"
+          python3 "$GITHUB_WORKSPACE/platforms/uvk6-v3/validate-image.py" "$GITHUB_WORKSPACE/v3-dist/TripleMarine-UVK6-V3-EXP083-BENCH-NO-TX.bin"
           cp "$GITHUB_WORKSPACE/platforms/uvk6-v3/BENCH.md" "$GITHUB_WORKSPACE/v3-dist/README.md"
       - uses: actions/upload-artifact@v4
         with:
-          name: TripleMarine-UVK6-V3-BENCH-${{ github.sha }}
+          name: TripleMarine-UVK6-V3-EXP083-BENCH-${{ github.sha }}
           path: v3-dist/
           if-no-files-found: error

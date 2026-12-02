@@ -3,13 +3,19 @@
 #include <string.h>
 static void rd(void *ctx,uint32_t a,uint8_t *p,unsigned n){
  TrV3Storage *b=ctx;
+#if !defined(TR_V3_STANDALONE) || defined(TR_V3_VERIFIED_FLASH_LAYOUT)
  if(b->base&&a>=b->base&&a-b->base<=sizeof b->image&&n<=sizeof b->image-(a-b->base)){memcpy(p,b->image+a-b->base,n);return;}
+#endif
  if(!tr_v3_flash_range(a,n)||!b->io.read(b->io.ctx,a,p,n)){memset(p,255,n);b->failed=true;}
 }
 static void wr(void *ctx,uint32_t a,const uint8_t *p){
  TrV3Storage *b=ctx;
+#if defined(TR_V3_STANDALONE) && !defined(TR_V3_VERIFIED_FLASH_LAYOUT)
+ (void)a;(void)p;b->failed=true;
+#else
  if(!b->base||a<b->base||a-b->base>sizeof b->image-8){b->failed=true;return;}
  memcpy(b->image+a-b->base,p,8);
+#endif
 }
 bool tr_v3_storage_init(TrV3Storage *b,const TrNorIO *io){
  if(!b||!io||!io->read)return false;
@@ -18,6 +24,9 @@ bool tr_v3_storage_init(TrV3Storage *b,const TrNorIO *io){
  return true;
 }
 bool tr_v3_storage_save(TrV3Storage *b,TrState *s,bool users){
+#if defined(TR_V3_STANDALONE) && !defined(TR_V3_VERIFIED_FLASH_LAYOUT)
+ (void)b;(void)s;(void)users;return false;
+#else
  if(!b||!s||!b->io.erase||!b->io.program||b->base||s->user_count>TR_USER_MAX)return false;
  TrStorage old=b->store;
  b->base=users?old.user_addr[old.user_bank^1u]:old.rx_addr[old.store_bank^1u];
@@ -27,4 +36,5 @@ bool tr_v3_storage_save(TrV3Storage *b,TrState *s,bool users){
  ok=ok&&!b->failed&&tr_v3_nor_commit(&b->io,b->base,b->image,n);
  b->base=0;if(!ok)b->store=old;
  return ok;
+#endif
 }

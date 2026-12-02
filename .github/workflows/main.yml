@@ -1,7 +1,7 @@
-name: Triple EXP038 stability
+name: Triple EXP083 SQL
 on:
   push:
-    branches: [main, 'test/**', 'feature/multiplatform-uvk6-v3', 'feature/radtel-tr880g']
+    branches: [main, 'test/**', 'feature/multiplatform-uvk6-v3']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -25,23 +25,27 @@ jobs:
         run: |
           set -euo pipefail
           arm-none-eabi-gcc --version
-          python3 -m py_compile tools/tdr4_collect.py
+          python3 -m py_compile tools/tdr4_collect.py tools/w83_collect.py
+          python3 tools/w83_test.py
           make host-test 2>&1 | tee test.log
           make clean
           make -j2 RADIO_TARGET=uvk6-v1 2>&1 | tee build.log
           arm-none-eabi-size f4hwn | tee size.log
+          arm-none-eabi-nm -S --size-sort f4hwn > symbols.log
+          python3 -c 'import sys; t,d,b=map(int,open("size.log").readlines()[1].split()[:3]); print("Flash used:",t+d,"RAM static:",d+b,"RAM remaining:",16384-d-b); sys.exit(0 if t+d<=61440 and d+b<=13312 else 1)'
           mkdir -p artifacts
           cp f4hwn artifacts/firmware.elf
           cp f4hwn.map artifacts/firmware.map
           cp f4hwn.bin artifacts/firmware.bin
-          cp f4hwn.packed.bin artifacts/UVK6_V1_REGRESSION.packed.bin
+          cp f4hwn.packed.bin artifacts/UVK6_SQL_EXP_083.packed.bin
           (cd artifacts && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: UVK6-V1-RX-TX-${{ github.sha }}
+          name: RX-TX-${{ github.sha }}
           path: |
             artifacts/
             build.log
             test.log
             size.log
+            symbols.log
