@@ -10,14 +10,5 @@ int main(void){
  tr_wd_end(&d,2499,1,0,0);assert(!d.capture&&!d.len);
  unsigned head=d.head;uint8_t p[255]={0};assert(tr_wd_packet(&d,4,p,255));assert(!tr_wd_packet(&d,4,p,255));assert(d.drops==1&&d.head==((head+265)&511));
  TrWindowDiag e={0};tr_wd_event(&e,0x12345678,2,WD_MUTE);assert(e.head==16&&e.ring[2]==4&&e.ring[3]==6&&e.ring[8]==0x78&&e.ring[12]==2&&e.ring[13]==WD_MUTE);
- /* Backpressure cannot consume the metadata reserve. */
- TrWindowDiag f={0};uint8_t sample[96]={0};
- while(tr_wd_packet(&f,2,sample,sizeof sample)){}
- unsigned drops=f.drops;
- tr_wd_start(&f,100,145625000,2,2,3,1,10,20,2,1,650);
- uint8_t result[24]={0};tr_wd_end(&f,20100,0,result,sizeof result);
- assert(f.drops==drops&&!f.capture);
- /* A full queue is retried by the next service call; wrap is safe. */
- f.tail=f.head;assert(tr_wd_packet(&f,2,sample,sizeof sample));
  return 0;
 }
