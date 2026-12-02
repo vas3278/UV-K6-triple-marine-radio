@@ -133,6 +133,16 @@ static void diag_config(void){
  UART1->CTRL |= UART_CTRL_UARTEN_BITS_ENABLE;
  applied_baud=gTriple.baud_index;frame_pos=sizeof frame;
 }
+/* Called only in the main context and at completed BK4819 transactions.
+ * Never wait for FIFO space or touch radio timing inside a transaction. */
+void tr_w83_uart_service(void){
+ if(gTriple.diag_mode!=TR_DIAG_WINDOWS||!runtime.rx.windows_diag||applied_baud!=gTriple.baud_index)return;
+ TrWindowDiag *d=&runtime.rx.wd;
+ while(d->tail!=d->head&&!(UART1->IF&UART_IF_TXFIFO_FULL_MASK)){
+  UART1->TDR=d->ring[d->tail];
+  d->tail=(d->tail+1u)&(TR_WD_RING-1u);
+ }
+}
 static void diag_poll(uint32_t ms){
  if(frame_pos==sizeof frame && ms-frame_last>=50u){
   frame_last=ms;TrScheduler *r=&runtime.rx;unsigned i=r->trace_slot;
@@ -294,6 +304,9 @@ _Noreturn void TRIPLE_Run(void){
  frame_pos=sizeof frame;frame_last=0;
 #endif
  }uint32_t us=probe.clock_us(probe.ctx);uint32_t delta=us-last;last=us;if((gTriple.diag_mode==TR_DIAG_LEGACY)){loop_last=delta;if(delta>loop_max)loop_max=delta;}ms+=delta/1000;rem+=delta%1000;ms+=rem/1000;rem%=1000;
+ #ifdef ENABLE_UART
+ if(gTriple.diag_mode==TR_DIAG_WINDOWS){diag_config();tr_w83_uart_service();}
+#endif
  if(us-keys>=5000u){keys=us;uint32_t kt=gTriple.diag_mode==TR_DIAG_LEGACY?probe.clock_us(probe.ctx):0;TrKey k=keymap(KEYBOARD_PollTriple(&raw));if(k!=candidate){candidate=k;key_since=ms;}else if(ms-key_since>=20u)key=candidate;if((gTriple.diag_mode==TR_DIAG_LEGACY))key_us=probe.clock_us(probe.ctx)-kt;}
  int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;uint32_t t=probe.clock_us(probe.ctx);
  if(ms-battery_ms>=125u){battery_ms=ms;uint32_t at=gTriple.diag_mode==TR_DIAG_LEGACY?probe.clock_us(probe.ctx):0;BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);if((gTriple.diag_mode==TR_DIAG_LEGACY))adc_us=probe.clock_us(probe.ctx)-at;}
@@ -321,7 +334,7 @@ _Noreturn void TRIPLE_Run(void){
  }
  }
 #ifdef ENABLE_UART
- if((gTriple.diag_mode==TR_DIAG_LEGACY)){uint32_t ut=probe.clock_us(probe.ctx);diag_config();diag_poll(ms);uart_us=probe.clock_us(probe.ctx)-ut;}else if(gTriple.diag_mode==TR_DIAG_WINDOWS){diag_config();TrWindowDiag *d=&runtime.rx.wd;if(runtime.rx.windows_diag)for(unsigned j=0;j<8&&d->tail!=d->head&&!(UART1->IF & UART_IF_TXFIFO_FULL_MASK);j++){UART1->TDR=d->ring[d->tail];d->tail=(d->tail+1u)&(TR_WD_RING-1u);}}else{frame_pos=sizeof frame;}
+ if((gTriple.diag_mode==TR_DIAG_LEGACY)){uint32_t ut=probe.clock_us(probe.ctx);diag_config();diag_poll(ms);uart_us=probe.clock_us(probe.ctx)-ut;}else if(gTriple.diag_mode==TR_DIAG_WINDOWS){diag_config();tr_w83_uart_service();}else{frame_pos=sizeof frame;}
 #endif
  if((gTriple.diag_mode==TR_DIAG_LEGACY)&&runtime.rx.phase==TR_SETTLE && (oldslot!=runtime.rx.slot||oldphase!=TR_SETTLE) && runtime.rx.slot==0){if(have_a)tr_timing_add(&tr_diag_cycle,t-last_a);last_a=t;have_a=true;}
  if(runtime.rx.phase==TR_IDLE||runtime.rx.phase==TR_MONITOR)have_sample=false;

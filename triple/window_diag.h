@@ -5,6 +5,8 @@
 /* W83: magic(2), type(1), payload length(1), seq(2), drops(2), payload, CRC16(2).
  * Ring stores whole records or drops whole records, never blocks acquisition. */
 #define TR_WD_RING 512u
+/* Preserve capacity for END (39), START (28) and one event (16). */
+#define TR_WD_RESERVE 84u
 enum { WD_COPY=1, WD_EXPIRE, WD_RESET, WD_CONFIG, WD_DISABLE, WD_TX_REQUEST,
  WD_TX_RELEASE, WD_TUNE, WD_TUNE_FAIL, WD_MONITOR, WD_ZERO, WD_OPEN,
  WD_CLOSE, WD_MUTE, WD_UNMUTE, WD_WATCHDOG, WD_TONE_WAIT, WD_TONE_LOST,
@@ -15,7 +17,8 @@ static inline uint16_t tr_wd_crc(uint16_t c,uint8_t b){c^=(uint16_t)b<<8;for(uns
 static inline void tr_wd_byte(TrWindowDiag *d,uint8_t b){d->ring[d->head]=b;d->head=(d->head+1u)&(TR_WD_RING-1u);}
 static inline bool tr_wd_packet(TrWindowDiag *d,uint8_t type,const uint8_t *p,unsigned n){
  uint8_t h[8]={0x57,0x83,type,(uint8_t)n};uint16_t seq=++d->seq;
- if(n>255u||((d->tail-d->head-1u)&(TR_WD_RING-1u))<n+10u){d->drops++;return false;}
+ unsigned reserve=(type==1||type==3)?0u:TR_WD_RESERVE;
+ if(n>255u||((d->tail-d->head-1u)&(TR_WD_RING-1u))<n+10u+reserve){d->drops++;return false;}
  tr_wd_put(h+4,seq,2);tr_wd_put(h+6,d->drops,2);uint16_t c=0xffff;
  for(unsigned i=0;i<8;i++){c=tr_wd_crc(c,h[i]);tr_wd_byte(d,h[i]);}
  for(unsigned i=0;i<n;i++){c=tr_wd_crc(c,p[i]);tr_wd_byte(d,p[i]);}

@@ -27,6 +27,9 @@
 #include "gpio.h"
 #include "system.h"
 #include "systick.h"
+#ifdef ENABLE_UART
+#include "../triple/runtime_hw.h"
+#endif
 
 
 #ifndef ARRAY_SIZE
@@ -167,6 +170,9 @@ uint16_t BK4819_ReadRegister(BK4819_REGISTER_t Register)
     GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SCL);
     GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SDA);
 
+#ifdef ENABLE_UART
+    tr_w83_uart_service();
+#endif
     return Value;
 }
 
@@ -192,6 +198,9 @@ void BK4819_WriteRegister(BK4819_REGISTER_t Register, uint16_t Data)
 
     GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SCL);
     GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SDA);
+#ifdef ENABLE_UART
+    tr_w83_uart_service();
+#endif
 }
 
 void BK4819_WriteU8(uint8_t Data)
