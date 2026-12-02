@@ -37,7 +37,6 @@ static inline void tr_wd_sample(TrWindowDiag *d,TrProbeSample p,unsigned af,bool
  d->len+=n;d->count++;
 }
 static inline void tr_wd_start(TrWindowDiag *d,uint32_t us,uint32_t hz,uint8_t slot,uint8_t phase,uint8_t sql,uint8_t syl,uint8_t depth,uint8_t window,uint8_t settle,uint8_t mod,uint16_t hang){
- if(slot==0){d->capture=false;d->len=d->count=0;return;}
  uint8_t b[18];tr_wd_put(b,us,4);tr_wd_put(b+4,hz,4);b[8]=slot;b[9]=phase;b[10]=sql;b[11]=syl;b[12]=depth;b[13]=window;b[14]=settle;b[15]=mod;tr_wd_put(b+16,hang,2);
  d->len=d->count=0;d->prev=us;d->capture=true;tr_wd_packet(d,1,b,sizeof b);
 }
