@@ -1,8 +1,5 @@
-# Triple Marine UV-K6 V3 bench candidate
-Application-only raw BIN, linked at 0x08002800, 118 KiB limit, 16 KiB RAM.
-The pinned reference uses raw application BIN and UV Studio (https://armel.github.io/uvstudio/#flash), not the legacy V1 XOR/CRC packer.
-Do not use V1 flashing tools or a full-chip erase. Back up original calibration and external flash first using a compatible reference/service firmware. This candidate is unverified on hardware and does not establish compatibility with every V3 bootloader revision.
-TX is inhibited and external flash writes are disabled, including reference settings migration. USB is disabled; UART TDR4 remains. Intended only for initial display/RX/timing bench validation, not a full-function release. Confirm exact board and recovery path before flashing.
-Artifact includes raw BIN, link map and SHA256/geometry manifest. No TX or flash-write enabling macros are set.
-
-UI contract: arrows UP/DOWN select the virtual radio; numeric 1..3 are reserved outside numeric entry. Hold MENU for 600 ms to open the menu. TX and external writes remain disabled. CI must pass all host tests before publishing a bench candidate.
+# EXP083 V3 RX-TX candidate
+Raw application BIN at 0x08002800, PY32F071. Flash with UV Studio, not V1 packer.
+TX enabled with reference frequency checks, battery protection, PTT debounce and TOT. PTT / SIDE1 / SIDE2 address VRS A/B/C. Output uses factory calibration points; actual watts and river power steps require bench measurements. Use a dummy load for first TX.
+Physical writes restricted to four 4 KiB sectors B000/C000/D000/E000; a sector must be completely erased or have the exact Triple V3 ownership tag. Other nonempty sectors are not modified. Records have CRC and commit header programmed last. Unknown or partially destroyed ownership tag fails closed; previous active bank is not erased. Settings and user lists have independent atomic banks, not a single combined atomic transaction. Reference logical writes (including migration) remain no-op. Back up full original Flash and calibration before first use. Neither calibration sector nor stock channels are writable by Triple storage.
+This is a full-function candidate, not hardware-certified firmware. Confirm RX/TX, W83, saves, reboot persistence, actual output power, stack and power-loss behavior on bench.

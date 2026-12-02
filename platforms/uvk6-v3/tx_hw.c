@@ -11,7 +11,7 @@
 #include "misc.h"
 #include <string.h>
 static VFO_Info_t tx_vfo;
-static bool tx_on;
+static bool tx_on,pa_safe;
 static uint8_t led_state=255;
 void tr_v3_led(void *ctx,uint8_t state){
  (void)ctx;if(state==led_state)return;led_state=state;BK4819_ToggleGpioOut(BK4819_GPIO6_PIN2_GREEN,(state&1u)!=0);
@@ -19,7 +19,7 @@ void tr_v3_led(void *ctx,uint8_t state){
 }
 bool tr_v3_tx_inhibit(void *ctx){
  (void)ctx;
-#ifndef TR_V3_BENCH_TX
+#ifndef TR_V3_ENABLE_TX
  return true;
 #else
  return gBatteryDisplayLevel==0 || gBatteryDisplayLevel>6 || SerialConfigInProgress();
@@ -51,7 +51,9 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  uint8_t cal[3];unsigned op=power==TR_HIGH?2u:power==TR_MID?1u:0u;
  PY25Q16_ReadBufferSafe(0x100D0u+16u*(unsigned)band+3u*op,cal,3);
  unsigned max=0;for(unsigned i=0;i<3;i++){if(cal[i]==0||cal[i]==255)return false;if(cal[i]>max)max=cal[i];}
- RADIO_ConfigureSquelchAndOutputPower(&tx_vfo);
+ tx_vfo.TXP_CalculatedSetting=FREQUENCY_CalculateOutputPower(cal[0],cal[1],cal[2],
+  frequencyBandTable[band].lower,(frequencyBandTable[band].lower+frequencyBandTable[band].upper)/2,
+  frequencyBandTable[band].upper,tx_vfo.pTX->Frequency);
  if(tx_vfo.TXP_CalculatedSetting>max)tx_vfo.TXP_CalculatedSetting=max;
  if(!tx_vfo.TXP_CalculatedSetting)return false;
  VFO_Info_t *old_current=gCurrentVfo,*old_rx=gRxVfo;
@@ -60,6 +62,8 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  BK4819_DisableDTMF();BK4819_DisableScramble();
  BK4819_WriteRegister(BK4819_REG_7D,0xE940|(gEeprom.MIC_SENSITIVITY_TUNING&0x1f));
  tr_v3_led(0,0);
+ pa_safe=false;
+ RADIO_SetModulation(MODULATION_FM);
  RADIO_SetTxParameters();
  gCurrentVfo=old_current;gRxVfo=old_rx;
  tr_v3_led(0,2);
@@ -73,13 +77,14 @@ void tr_v3_tx_tone(void *ctx,unsigned hz){
 }
 static void tx_stop(void *ctx){
  (void)ctx;
+ if(pa_safe&&!tx_on)return;
  /* Always force PA off, even after a partial start or stale software state. */
  AUDIO_AudioPathOff();
  BK4819_EnterTxMute();BK4819_SetupPowerAmplifier(0,0);BK4819_WriteRegister(BK4819_REG_70,0);
  BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);
  tr_v3_led(0,0);
  BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
- BK4819_RX_TurnOn();tr_v3_rx_invalidate();tx_on=false;
+ BK4819_RX_TurnOn();tr_v3_rx_invalidate();tx_on=false;pa_safe=true;
 }
 
 void tr_v3_tx_bind(TrState *s,TrTxIO *io){*io=(TrTxIO){s,tx_start,tx_active,tx_stop};}

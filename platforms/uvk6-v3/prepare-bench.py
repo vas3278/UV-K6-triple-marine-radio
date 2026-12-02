@@ -1,4 +1,4 @@
-"""Prepare a dedicated, write-disabled Triple Marine V3 bench build.
+"""Prepare a dedicated, Triple Marine V3 build with protected reference settings.
 Run in the pinned upstream checkout after reference compilation.
 """
 from pathlib import Path
@@ -26,7 +26,7 @@ s = s[:s.index(entry)] + """void Main(void)
     BK4819_SetupPowerAmplifier(0,0);
     BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);
     BOARD_ADC_GetBatteryInfo(&gBatteryCurrentVoltage,&gBatteryCurrent);
-    SETTINGS_InitEEPROM();
+    SETTINGS_InitEEPROM(); /* reference logical writes suppressed below */
     SETTINGS_LoadCalibration();
     RADIO_ConfigureChannel(0,VFO_CONFIGURE_RELOAD);
     RADIO_ConfigureChannel(1,VFO_CONFIGURE_RELOAD);

@@ -14,7 +14,7 @@ static bool rd(void *ctx,uint32_t a,void *p,unsigned n){
 #endif
  return true;
 }
-#if defined(TR_V3_VERIFIED_FLASH_LAYOUT) && defined(ENABLE_FEAT_F4HWN_EXT_FLASH_RW)
+#if defined(TR_V3_TRANSACTIONAL_STORAGE) && defined(ENABLE_FEAT_F4HWN_EXT_FLASH_RW)
 static bool er(void *ctx,uint32_t a){
  (void)ctx;if(a%TR_V3_SECTOR||!tr_v3_flash_range(a,TR_V3_SECTOR))return false;
  PY25Q16_SectorErasePhysical(a);return true;
@@ -30,7 +30,7 @@ bool tr_v3_flash_bind(TrNorIO *io){
  *io=(TrNorIO){0};
 #if defined(ENABLE_FEAT_F4HWN_EXT_FLASH_RW) || defined(TR_V3_STANDALONE)
  io->read=rd;
-#if defined(TR_V3_VERIFIED_FLASH_LAYOUT) && defined(ENABLE_FEAT_F4HWN_EXT_FLASH_RW)
+#if defined(TR_V3_TRANSACTIONAL_STORAGE) && defined(ENABLE_FEAT_F4HWN_EXT_FLASH_RW)
  io->erase=er;io->program=pg;return true;
 #endif
 #endif

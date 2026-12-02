@@ -12,4 +12,4 @@ foreach(src ui probe_hw rx_hw uart_hw flash_hw nor_store storage_bridge tx_hw ru
 endforeach()
 target_include_directories(${EXE_NAME} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/App" "${TR_ROOT}")
 
-target_compile_definitions(${EXE_NAME} PRIVATE TR_V3_STANDALONE=1)
+target_compile_definitions(${EXE_NAME} PRIVATE TR_V3_STANDALONE=1 TR_V3_TRANSACTIONAL_STORAGE=1 TR_V3_ENABLE_TX=1)

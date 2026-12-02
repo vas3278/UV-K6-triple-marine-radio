@@ -5,9 +5,19 @@
 #include "driver/backlight.h"
 #include "helper/battery.h"
 #include "probe_hw.h"
+#include "driver/systick.h"
 #include <string.h>
 static TrKey keys(void *ctx,uint8_t *raw){
- (void)ctx;*raw=GPIO_IsPttPressed()?1u:0u;
+ (void)ctx;
+ /* Reference V3 matrix: with every column high, PB15/PB14 are SIDE1/2.
+  * Sample all three PTT inputs simultaneously; unstable readings block TX. */
+ GPIO_SetOutputPin(GPIO_MAKE_PIN(GPIOB,LL_GPIO_PIN_6|LL_GPIO_PIN_5|LL_GPIO_PIN_4|LL_GPIO_PIN_3));
+ const uint32_t mask=LL_GPIO_PIN_15|LL_GPIO_PIN_14|LL_GPIO_PIN_10;
+ uint32_t bits=0;unsigned stable=0;
+ for(unsigned i=0;i<8;i++){SYSTICK_DelayUs(10);uint32_t v=LL_GPIO_ReadInputPort(GPIOB)&mask;if(i&&v==bits){if(++stable>=2)break;}else stable=0;bits=v;}
+ if(stable<2){*raw=255;return KNONE;}
+ *raw=(bits&LL_GPIO_PIN_10?0:1u)|(bits&LL_GPIO_PIN_15?0:2u)|(bits&LL_GPIO_PIN_14?0:4u);
+ if(*raw)return KNONE;
  KEY_Code_t k=KEYBOARD_Poll();
  if(k<=KEY_9)return (TrKey)k;
  switch(k){case KEY_MENU:return KM;case KEY_UP:return KUP;case KEY_DOWN:return KDOWN;case KEY_EXIT:return KEXIT;case KEY_STAR:return KSTAR;case KEY_F:return KF;default:return KNONE;}
