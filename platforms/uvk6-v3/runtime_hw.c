@@ -76,6 +76,8 @@ _Noreturn void tr_v3_run(void){
  TrNorIO nor;tr_v3_flash_bind(&nor);
  bool storage_ok=tr_v3_storage_init(&storage,&nor);
  if(storage_ok){tr_storage_store_load(&storage.store,&gTriple);tr_storage_user_load(&storage.store,&gTriple);}
+ uint8_t saved[64],pending[64],current[64];uint32_t dirty_since=0;
+ tr_store_payload(saved,&gTriple,0);memcpy(pending,saved,sizeof saved);
  TrLoop loop;tr_loop_init(&loop,platform.clock_us(0));
  uint32_t battery_ms=0,draw=0;unsigned battery_index=0;
  TrLcdDirty lcd={0};static uint8_t old_status[128],old_frame[7][128];
@@ -89,11 +91,25 @@ _Noreturn void tr_v3_run(void){
   if(ms-battery_ms>=125u){battery_ms=ms;uint32_t t=platform.clock_us(0);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);metrics.adc_us=platform.clock_us(0)-t;}
   int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;
   uint32_t t=platform.clock_us(0);
+  TrKey held_before=runtime.keys.held;bool fired_before=runtime.keys.fired;uint32_t repeat_before=runtime.keys.repeat;
   TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&platform.rx,&platform.tx,t,ms,loop.key,loop.raw,tr_v3_runtime_inhibit(platform.tx_inhibit(0),loop.raw,runtime.tx.phase));
   if(ev==EV_SAVE){
+   platform.rx.mute(platform.rx.ctx,true);tr_v3_rx_invalidate();
    platform.tx.stop(platform.tx.ctx);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;
    tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);
-   runtime.notice=(storage_ok&&tr_v3_storage_save(&storage,&gTriple,true)&&tr_v3_storage_save(&storage,&gTriple,false))?1:2;runtime.notice_since=ms;
+   tr_store_payload(current,&gTriple,0);
+   bool ok=storage_ok&&tr_v3_storage_save(&storage,&gTriple,true)&&(!memcmp(saved,current,64)||tr_v3_storage_save(&storage,&gTriple,false));
+   runtime.notice=ok?1:2;runtime.notice_since=ms;if(ok)memcpy(saved,current,64);
+  }
+  if(held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u)){
+   tr_store_payload(current,&gTriple,0);
+   if(memcmp(current,pending,64)){memcpy(pending,current,64);dirty_since=ms;}
+  }
+  /* Commit settings only with no PTT, in an idle RF window. No repeated
+   * writes to unchanged payload and no erase/program during TX. */
+  if(storage_ok&&memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
+   if(tr_v3_storage_save(&storage,&gTriple,false))memcpy(saved,pending,64);
+   else{dirty_since=ms;runtime.notice=2;runtime.notice_since=ms;}
   }
   uint32_t nt=platform.clock_us(0);
   metrics.tick_us=nt-t;tr_timing_add(&metrics.tr_diag_tick,metrics.tick_us);

@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #define TR_V3_SECTOR 4096u
-/* Proposed dedicated bank-0 sectors, not enabled for hardware writes. */
+/* Dedicated Triple bank-0 sectors; hardware ownership checked before writes. */
 #define TR_V3_SETTINGS_A 0x00B000u
 #define TR_V3_SETTINGS_B 0x00C000u
 #define TR_V3_USERS_A 0x00D000u
