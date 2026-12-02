@@ -14,6 +14,7 @@ def decode(buf):
             del buf[:1];continue
         del buf[:n+10]
         p=pkt[8:-2];r=dict(type=kind,seq=seq,drops=drops)
+        if (kind==1 and n!=18) or (kind==3 and n not in (5,29)) or (kind==4 and n!=6):continue
         if kind==1:
             keys='us hz slot phase sql syl depth window_ms settle_ms mod hang_ms'.split()
             r.update(zip(keys,struct.unpack('<IIBBBBBBBBH',p)))
