@@ -1,5 +1,7 @@
 """W83 binary collector. Preserve raw capture and decode CRC-checked records as JSONL."""
 import argparse, binascii, json, struct
+from pathlib import Path
+from datetime import datetime
 def decode(buf):
     while True:
         i=buf.find(b'\x57\x83')
@@ -38,12 +40,14 @@ def decode(buf):
         yield r
 def main():
     import serial
-    a=argparse.ArgumentParser();a.add_argument('port');a.add_argument('--baud',type=int,default=115200);a.add_argument('--output',default='w83');a=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('port');a.add_argument('--baud',type=int,default=115200);a.add_argument('--output',default=datetime.now().strftime('w83_%Y%m%d_%H%M%S'));a=a.parse_args()
+    prefix=Path(__file__).resolve().parent / Path(a.output).name
+    print(f'Writing {prefix}.bin and {prefix}.jsonl', flush=True)
     buf=bytearray()
-    with serial.Serial(a.port,a.baud,timeout=.1) as ser,open(a.output+'.bin','wb') as raw,open(a.output+'.jsonl','w') as out:
+    with serial.Serial(a.port,a.baud,timeout=.1) as ser,open(str(prefix)+'.bin','wb') as raw,open(str(prefix)+'.jsonl','w',encoding='utf-8',buffering=1) as out:
         try:
             while True:
-                b=ser.read(ser.in_waiting or 1);raw.write(b);buf.extend(b)
+                b=ser.read(ser.in_waiting or 1);raw.write(b);raw.flush();buf.extend(b)
                 for r in decode(buf):out.write(json.dumps(r)+'\n')
         except KeyboardInterrupt:pass
 if __name__=='__main__':main()
