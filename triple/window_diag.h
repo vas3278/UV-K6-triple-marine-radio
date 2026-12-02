@@ -25,9 +25,16 @@ static inline void tr_wd_flush(TrWindowDiag *d){if(d->len){tr_wd_packet(d,2,d->s
 /* 48 bits: RSSI9, VOICE16, NOISE7, GLITCH8, AF7, AF-valid1.
  * Timing byte 0..254 encodes delta 873..1127 us; 255 + uint32 exact delta otherwise.
  * One extra status byte records accepted/read/mute flags, including rejected attempts. */
-/* NIGHT: no individual sample packets; receiver decisions remain unchanged. */
 static inline void tr_wd_sample(TrWindowDiag *d,TrProbeSample p,unsigned af,bool af_valid,uint32_t us,uint8_t flags){
- (void)d;(void)p;(void)af;(void)af_valid;(void)us;(void)flags;
+ if(!d->capture)return;
+ uint32_t dt=us-d->prev;d->prev=us;
+ if(d->len+12u>sizeof d->samples)tr_wd_flush(d);
+ uint8_t *b=d->samples+d->len;
+ tr_wd_put(b,((uint32_t)p.rssi&511u)|((uint32_t)p.voice<<9)|((uint32_t)(p.noise&127u)<<25),4);
+ b[4]=p.glitch;b[5]=(af&127u)|(af_valid?128u:0u);
+ unsigned n=6;b[n++]=flags;
+ if(dt>=873u&&dt<=1127u)b[n++]=(uint8_t)(dt-873u);else{b[n++]=255;tr_wd_put(b+n,dt,4);n+=4;}
+ d->len+=n;d->count++;
 }
 static inline void tr_wd_start(TrWindowDiag *d,uint32_t us,uint32_t hz,uint8_t slot,uint8_t phase,uint8_t sql,uint8_t syl,uint8_t depth,uint8_t window,uint8_t settle,uint8_t mod,uint16_t hang){
  uint8_t b[18];tr_wd_put(b,us,4);tr_wd_put(b+4,hz,4);b[8]=slot;b[9]=phase;b[10]=sql;b[11]=syl;b[12]=depth;b[13]=window;b[14]=settle;b[15]=mod;tr_wd_put(b+16,hang,2);
