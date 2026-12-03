@@ -1,5 +1,5 @@
 """Cross-build the production Triple core for the RT-880G port.
-No startup, pinout or flash addresses are assumed. No firmware BIN is emitted.
+Adds an inert link-check ELF. No firmware BIN or HEX is emitted.
 """
 from pathlib import Path
 import re
@@ -25,6 +25,18 @@ for obj in sources:
     objects.append(dest)
 linked = out / "triple-rt880g-core.o"
 run("arm-none-eabi-gcc", *flags[:3], "-nostdlib", "-r", *objects, "-o", linked)
+# Link a non-executable-on-reset integration harness. Retain all production objects.
+harness = out / "link-check.o"
+run("arm-none-eabi-gcc", *flags, "-c", root / "platforms/radtel-tr880g/link-check.c", "-o", harness)
+elf = out / "RT880G-LINK-CHECK-DO-NOT-FLASH.elf"
+run("arm-none-eabi-gcc", *flags[:3], "-nostartfiles", "--specs=nosys.specs",
+    "-T", root / "platforms/radtel-tr880g/link-check.ld",
+    "-Wl,--gc-sections,-u,rt880g_link_check,-Map=" + str(out / "link-check.map"),
+    harness, *objects, "-lm", "-o", elf)
+with (out / "link-check-size.log").open("w") as f:
+    subprocess.run(["arm-none-eabi-size", "-A", elf], check=True, stdout=f)
+with (out / "link-check-elf.log").open("w") as f:
+    subprocess.run(["arm-none-eabi-readelf", "-h", "-l", "-S", elf], check=True, stdout=f)
 for tool, args, filename in [
     ("size", ["-A"], "size.log"),
     ("nm", ["-u"], "unresolved.log"),
@@ -34,5 +46,5 @@ for tool, args, filename in [
         subprocess.run(["arm-none-eabi-" + tool, *args, linked],
                        stdout=f, check=True)
 (out / "NOT-FLASHABLE.txt").write_text(
-    "AT32F423 Cortex-M4 soft ABI core only. No startup or hardware drivers. "
+    "AT32F423 Cortex-M4 soft ABI core and inert link-check ELF. No validated startup or hardware drivers. "
     "Not a firmware image. Do not flash.\n")

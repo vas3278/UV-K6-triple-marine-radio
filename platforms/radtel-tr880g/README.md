@@ -25,3 +25,6 @@ guard stays enabled to prevent use of the DP32G030 linker and packer.
 - https://github.com/rampa069/RT880-flasher
 - https://github.com/ArteryTek/AT32F423_Firmware_Library
 - https://github.com/OEFW-community/RT-890-custom-firmware (related model only)
+
+## 1.087 link-only milestone
+Original RT880G-V1_12.HEX starts at 0x08002800; initial vector words are 0x20009298 and 0x08002AC1. Source: https://github.com/rampa069/RT880-flasher/blob/main/HEX/RT880G-V1_12.HEX . The flasher maps addresses relative to 0x08002800. The 246 KiB update span is not a proven safe application allocation. Link-check assumes this span and 48 KiB SRAM with 4 KiB reserved stack; reset traps deliberately and no hardware is initialized. No BIN or HEX is produced. Do not flash. Next: verify G board, reserved flash, vendor startup, power latch and RF-safe GPIO. Existing Makefile flash guard remains.
