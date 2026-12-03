@@ -22,6 +22,40 @@
 #include "triple/timing.h"
 #ifdef ENABLE_UART
 #include "bsp/dp32g030/uart.h"
+#if TR_UART_TX_DMA
+#include "bsp/dp32g030/dma.h"
+/* Experimental routing: UART1 RX uses MS1; UART1 TX assumed MD1. */
+static uint8_t tx_stage[32];
+static bool tx_busy;
+static uint32_t tx_started;
+volatile uint32_t tr_dma_start,tr_dma_done,tr_dma_timeout;
+static bool tx_ready(uint32_t ms){
+ if(!tx_busy)return true;
+ bool done=(DMA_INTST&DMA_INTST_CH1_TC_INTST_MASK)!=0;
+ if(!done && ms-tx_started<100u)return false;
+ UART1->CTRL &= ~UART_CTRL_TXDMAEN_MASK;
+ DMA_CH1->CTR=0;
+ DMA_INTST=DMA_INTST_CH1_TC_INTST_BITS_SET;
+ tx_busy=false;
+ if(done)tr_dma_done++;else tr_dma_timeout++;
+ return true;
+}
+static unsigned tx_write(const uint8_t *p,unsigned n,uint32_t ms){
+ if(!n||!tx_ready(ms))return 0;
+ if(n>sizeof tx_stage)n=sizeof tx_stage;
+ memcpy(tx_stage,p,n);
+ DMA_CH1->CTR=0;
+ DMA_INTST=DMA_INTST_CH1_TC_INTST_BITS_SET;
+ DMA_CH1->MSADDR=(uint32_t)(uintptr_t)tx_stage;
+ DMA_CH1->MDADDR=(uint32_t)(uintptr_t)&UART1->TDR;
+ DMA_CH1->MOD=DMA_CH_MOD_MS_ADDMOD_BITS_INCREMENT|DMA_CH_MOD_MS_SIZE_BITS_8BIT|DMA_CH_MOD_MS_SEL_BITS_SRAM|DMA_CH_MOD_MD_ADDMOD_BITS_NONE|DMA_CH_MOD_MD_SIZE_BITS_8BIT|DMA_CH_MOD_MD_SEL_BITS_HSREQ_MS1;
+ __asm__ volatile ("dmb" ::: "memory");
+ tx_started=ms;tx_busy=true;tr_dma_start++;
+ DMA_CH1->CTR=DMA_CH_CTR_CH_EN_BITS_ENABLE|DMA_CH_CTR_PRI_BITS_LOW|(((n-1u)<<DMA_CH_CTR_LENGTH_SHIFT)&DMA_CH_CTR_LENGTH_MASK);
+ UART1->CTRL |= UART_CTRL_TXDMAEN_BITS_ENABLE;
+ return n;
+}
+#endif
 #include "bsp/dp32g030/syscon.h"
 #endif
 /* Debugger-readable counters; no blocking UART output. */
@@ -123,15 +157,19 @@ static void configure_rx(TrMod mod){
 static uint32_t frame[65],frame_seq,frame_last;
 static unsigned frame_pos=sizeof frame;
 static uint8_t applied_baud=255;
-static void diag_config(void){
- if(applied_baud==gTriple.baud_index)return;
+static bool diag_config(uint32_t ms){
+ (void)ms;
+ if(applied_baud==gTriple.baud_index)return true;
+#if TR_UART_TX_DMA
+ if(!tx_ready(ms)||!(UART1->IF&UART_IF_TXFIFO_EMPTY_MASK))return false;
+#endif
  uint32_t delta=SYSCON_RC_FREQ_DELTA;
  uint32_t f=(delta&SYSCON_RC_FREQ_DELTA_RCHF_DELTA_MASK)>>SYSCON_RC_FREQ_DELTA_RCHF_DELTA_SHIFT;
  f=(delta&SYSCON_RC_FREQ_DELTA_RCHF_SIG_MASK)?48000000u+f:48000000u-f;
  UART1->CTRL &= ~UART_CTRL_UARTEN_MASK;
  UART1->BAUD=f/tr_uart_baud(gTriple.baud_index);
  UART1->CTRL |= UART_CTRL_UARTEN_BITS_ENABLE;
- applied_baud=gTriple.baud_index;frame_pos=sizeof frame;
+ applied_baud=gTriple.baud_index;frame_pos=sizeof frame;return true;
 }
 static void diag_poll(uint32_t ms){
  if(frame_pos==sizeof frame && ms-frame_last>=50u){
@@ -159,7 +197,11 @@ static void diag_poll(uint32_t ms){
   frame_pos=0;
  }
  if(frame_pos<sizeof frame&&ms-frame_last>=50u){uart_skipped+=(ms-frame_last)/50u;frame_last=ms;}
+ #if TR_UART_TX_DMA
+ frame_pos+=tx_write((const uint8_t*)frame+frame_pos,sizeof frame-frame_pos,ms);
+#else
  for(unsigned j=0;j<4&&frame_pos<sizeof frame&&!(UART1->IF & UART_IF_TXFIFO_FULL_MASK);j++)UART1->TDR=((const uint8_t*)frame)[frame_pos++];
+#endif
 }
 #endif
 static bool tune(void *ctx,uint32_t hz,TrMod mod){
@@ -321,7 +363,18 @@ _Noreturn void TRIPLE_Run(void){
  }
  }
 #ifdef ENABLE_UART
- if((gTriple.diag_mode==TR_DIAG_LEGACY)){uint32_t ut=probe.clock_us(probe.ctx);diag_config();diag_poll(ms);uart_us=probe.clock_us(probe.ctx)-ut;}else if(gTriple.diag_mode==TR_DIAG_WINDOWS){diag_config();TrWindowDiag *d=&runtime.rx.wd;if(runtime.rx.windows_diag)for(unsigned j=0;j<8&&d->tail!=d->head&&!(UART1->IF & UART_IF_TXFIFO_FULL_MASK);j++){UART1->TDR=d->ring[d->tail];d->tail=(d->tail+1u)&(TR_WD_RING-1u);}}else{frame_pos=sizeof frame;}
+  if(gTriple.diag_mode==TR_DIAG_LEGACY){uint32_t ut=probe.clock_us(probe.ctx);if(diag_config(ms))diag_poll(ms);uart_us=probe.clock_us(probe.ctx)-ut;}else if(gTriple.diag_mode==TR_DIAG_WINDOWS){if(diag_config(ms)){TrWindowDiag *d=&runtime.rx.wd;if(runtime.rx.windows_diag){
+#if TR_UART_TX_DMA
+ unsigned n=d->head>=d->tail?d->head-d->tail:TR_WD_RING-d->tail;
+ d->tail=(d->tail+tx_write(d->ring+d->tail,n,ms))&(TR_WD_RING-1u);
+#else
+ for(unsigned j=0;j<8&&d->tail!=d->head&&!(UART1->IF & UART_IF_TXFIFO_FULL_MASK);j++){UART1->TDR=d->ring[d->tail];d->tail=(d->tail+1u)&(TR_WD_RING-1u);}
+#endif
+ }}}else{frame_pos=sizeof frame;
+#if TR_UART_TX_DMA
+ (void)tx_ready(ms);
+#endif
+ }
 #endif
  if((gTriple.diag_mode==TR_DIAG_LEGACY)&&runtime.rx.phase==TR_SETTLE && (oldslot!=runtime.rx.slot||oldphase!=TR_SETTLE) && runtime.rx.slot==0){if(have_a)tr_timing_add(&tr_diag_cycle,t-last_a);last_a=t;have_a=true;}
  if(runtime.rx.phase==TR_IDLE||runtime.rx.phase==TR_MONITOR)have_sample=false;

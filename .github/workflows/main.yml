@@ -22,7 +22,11 @@ jobs:
           python3 tools/w83_test.py
           make host-test
   v1-v2:
-    name: UV-K6 V1/V2 — DP32G030
+    strategy:
+      fail-fast: false
+      matrix:
+        dma: [0, 1]
+    name: UV-K6 V1/V2 — DP32G030 DMA ${{ matrix.dma }}
     needs: tests
     runs-on: ubuntu-24.04
     steps:
@@ -41,7 +45,7 @@ jobs:
           set -euo pipefail
           arm-none-eabi-gcc --version
           make clean
-          make -j2 RADIO_TARGET=uvk6-v1 2>&1 | tee build.log
+          make -j2 RADIO_TARGET=uvk6-v1 TR_UART_TX_DMA=${{ matrix.dma }} 2>&1 | tee build.log
           arm-none-eabi-size f4hwn | tee size.log
           arm-none-eabi-nm -S --size-sort f4hwn > symbols.log
           python3 -c 'import sys; t,d,b=map(int,open("size.log").readlines()[1].split()[:3]); print("Flash used:",t+d,"RAM static:",d+b,"RAM remaining:",16384-d-b); sys.exit(0 if t+d<=61440 and d+b<=13312 else 1)'
@@ -49,11 +53,11 @@ jobs:
           cp f4hwn artifacts/firmware.elf
           cp f4hwn.map artifacts/firmware.map
           cp f4hwn.bin artifacts/firmware.bin
-          cp f4hwn.packed.bin artifacts/TripleMarine-UVK6-V1-V2-EXP083-RX-TX.packed.bin
+          cp f4hwn.packed.bin artifacts/TripleMarine-UVK6-V1-V2-EXP084-DMA-${{ matrix.dma }}-RX-TX.packed.bin
           (cd artifacts && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: TripleMarine-UVK6-V1-V2-EXP083-RX-TX-${{ github.sha }}
+          name: TripleMarine-UVK6-V1-V2-EXP084-DMA-${{ matrix.dma }}-RX-TX-${{ github.sha }}
           path: |
             artifacts/
             build.log
