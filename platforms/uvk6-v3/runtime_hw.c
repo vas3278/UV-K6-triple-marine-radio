@@ -67,7 +67,7 @@ static void diag(uint32_t ms){
 /* Entry only after board, radio, calibration, SysTick and USART initialization.
  * No reference UI or foreground scheduler may execute concurrently. */
 _Noreturn void tr_v3_run(void){
- TRIPLE_InitOnce();tr_runtime_init(&runtime);
+ TRIPLE_InitOnce();tr_mic_configure(&gTriple,8,4);tr_runtime_init(&runtime);
  runtime.tx.tone=tr_v3_tx_tone;runtime.key_release_required=true;
  tr_v3_ui_bind(&platform);tr_v3_rx_bind(&runtime,&platform.rx);
  tr_v3_tx_bind(&gTriple,&platform.tx);tr_v3_uart_bind(&platform);

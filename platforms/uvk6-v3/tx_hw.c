@@ -59,8 +59,8 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  VFO_Info_t *old_current=gCurrentVfo,*old_rx=gRxVfo;
  gCurrentVfo=&tx_vfo;gRxVfo=&tx_vfo;
  tr_v3_rx_invalidate();
- BK4819_DisableDTMF();BK4819_DisableScramble();
- BK4819_WriteRegister(BK4819_REG_7D,0xE940|(gEeprom.MIC_SENSITIVITY_TUNING&0x1f));
+ BK4819_DisableDTMF();BK4819_DisableScramble();BK4819_WriteRegister(BK4819_REG_70,0);
+ BK4819_WriteRegister(BK4819_REG_7D,tr_mic_register(s->mic_level,true));
  tr_v3_led(0,0);
  pa_safe=false;
  RADIO_SetModulation(MODULATION_FM);

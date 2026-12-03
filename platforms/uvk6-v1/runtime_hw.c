@@ -258,7 +258,7 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  gCurrentVfo=&tx_vfo;gRxVfo=&tx_vfo;
  AUDIO_AudioPathOff();rx_config_valid=false;
  BK4819_DisableDTMF();BK4819_DisableScramble();
- BK4819_WriteRegister(BK4819_REG_7D,0xE940|(gEeprom.MIC_SENSITIVITY_TUNING&0x1f));
+ BK4819_WriteRegister(BK4819_REG_7D,tr_mic_register(s->mic_level,false));
  led_set(0);
  RADIO_SetTxParameters();
  gCurrentVfo=old_current;gRxVfo=old_rx;
@@ -283,7 +283,7 @@ static void tx_stop(void *ctx){
 }
 static TrKey keymap(KEY_Code_t k){if(k<=KEY_9)return (TrKey)k;switch(k){case KEY_MENU:return KM;case KEY_UP:return KUP;case KEY_DOWN:return KDOWN;case KEY_EXIT:return KEXIT;case KEY_STAR:return KSTAR;case KEY_F:return KF;default:return KNONE;}}
 _Noreturn void TRIPLE_Run(void){
- TRIPLE_InitOnce();store_load();user_load();tr_runtime_init(&runtime);runtime.tx.tone=tx_tone;tr_probe_hw_init(&hw,&probe);
+ TRIPLE_InitOnce();tr_mic_configure(&gTriple,4,4);store_load();user_load();tr_runtime_init(&runtime);runtime.tx.tone=tx_tone;tr_probe_hw_init(&hw,&probe);
  mute(0,true);BK4819_SetupPowerAmplifier(0,0);BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
  const TrTxIO tx_io={&gTriple,tx_start,tx_active,tx_stop};
  uint32_t battery_ms=0;unsigned battery_index=0;
