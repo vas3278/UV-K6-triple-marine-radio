@@ -285,6 +285,9 @@ static TrKey keymap(KEY_Code_t k){if(k<=KEY_9)return (TrKey)k;switch(k){case KEY
 _Noreturn void TRIPLE_Run(void){
  TRIPLE_InitOnce();tr_mic_configure(&gTriple,4,4);store_load();user_load();tr_runtime_init(&runtime);runtime.tx.tone=tx_tone;tr_probe_hw_init(&hw,&probe);
  mute(0,true);BK4819_SetupPowerAmplifier(0,0);BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
+ tr_splash_split(gStatusLine,gFrameBuffer);ST7565_BlitStatusLine();for(unsigned p=0;p<7;p++)ST7565_BlitLine(p);
+ BACKLIGHT_SetBrightness(10);
+ uint32_t splash_start=probe.clock_us(probe.ctx);while((uint32_t)(probe.clock_us(probe.ctx)-splash_start)<1500000u){}
  const TrTxIO tx_io={&gTriple,tx_start,tx_active,tx_stop};
  uint32_t battery_ms=0;unsigned battery_index=0;
  const TrRxIO io={mute,tune,sample,0,carrier};uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool light_manual=false;uint32_t light_since=0,light_manual_since=0;TrLcdDirty lcd={0};static uint8_t old_status[128],old_frame[7][128];uint8_t saved[64],pending[64],current[64];uint32_t dirty_since=0;tr_store_payload(saved,&gTriple,0);memcpy(pending,saved,64);

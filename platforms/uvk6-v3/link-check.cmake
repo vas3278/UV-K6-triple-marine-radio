@@ -16,3 +16,7 @@ target_compile_definitions(${EXE_NAME} PRIVATE TR_V3_STANDALONE=1 TR_V3_TRANSACT
 
 # The physical flash primitives are compiled in the upstream App target.
 target_compile_definitions(App INTERFACE TR_V3_TRANSACTIONAL_STORAGE=1)
+
+# Display only the common firmware version, not the hardware revision.
+string(REGEX REPLACE "-V3$" "" TR_SPLASH_VERSION "${VERSION_STRING_2}")
+target_compile_definitions(${EXE_NAME} PRIVATE TR_SPLASH_VERSION="${TR_SPLASH_VERSION}")

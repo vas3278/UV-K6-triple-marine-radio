@@ -81,6 +81,8 @@ _Noreturn void tr_v3_run(void){
  else {runtime.notice=2;runtime.notice_since=0;}
  uint8_t saved[64],pending[64],current[64];uint32_t dirty_since=0;
  tr_store_payload(saved,&gTriple,0);memcpy(pending,saved,sizeof saved);
+ tr_splash_split(gStatusLine,gFrameBuffer);for(unsigned p=0;p<8;p++)platform.display_page(0,p,p?gFrameBuffer[p-1]:gStatusLine);
+ uint32_t splash_start=platform.clock_us(0);while((uint32_t)(platform.clock_us(0)-splash_start)<1500000u)platform.backlight(0,10);
  TrLoop loop;tr_loop_init(&loop,platform.clock_us(0));
  uint32_t battery_ms=0,draw=0;unsigned battery_index=0;
  TrLcdDirty lcd={0};static uint8_t old_status[128],old_frame[7][128];

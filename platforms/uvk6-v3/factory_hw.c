@@ -8,6 +8,7 @@
 #include "helper/battery.h"
 #include "settings.h"
 #include "frequencies.h"
+#include "misc.h"
 uint8_t tr_v3_volume_gain=58,tr_v3_dac_gain=8;
 void tr_v3_battery_update(void){
  unsigned raw=((uint32_t)gBatteryVoltages[0]+gBatteryVoltages[1]+gBatteryVoltages[2]+gBatteryVoltages[3])/4;
