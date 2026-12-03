@@ -319,6 +319,7 @@ endif
 #CFLAGS += -Wpadded
 
 # catch any and all warnings
+CFLAGS += -DTR_FEATURE_TELEMETRY=0
 CFLAGS += -Wextra
 #CFLAGS += -Wpedantic
 
