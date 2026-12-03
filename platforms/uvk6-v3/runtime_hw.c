@@ -15,6 +15,7 @@
 #include "board.h"
 #include "driver/st7565.h"
 #include "helper/battery.h"
+#include "factory_hw.h"
 #include <string.h>
 static TrPlatformIO platform;
 static TrRuntime runtime;
@@ -90,7 +91,7 @@ _Noreturn void tr_v3_run(void){
   if(previous_diag!=gTriple.diag_mode){previous_diag=gTriple.diag_mode;frame_pos=sizeof frame;frame_ms=ms;memset(visit_valid,0,sizeof visit_valid);have_a=false;tr_v3_rx_metrics_bind(previous_diag==TR_DIAG_LEGACY?&metrics:0);}
   metrics.loop_last=delta;if(delta>metrics.loop_max)metrics.loop_max=delta;
   if(tr_loop_keys_due(&loop,us)){uint8_t raw=0;uint32_t t=platform.clock_us(0);TrKey k=platform.poll_keys(0,&raw);tr_loop_key(&loop,k,raw);metrics.key_us=platform.clock_us(0)-t;}
-  if(ms-battery_ms>=125u){battery_ms=ms;uint32_t t=platform.clock_us(0);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);metrics.adc_us=platform.clock_us(0)-t;}
+  if(ms-battery_ms>=125u){battery_ms=ms;uint32_t t=platform.clock_us(0);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);tr_v3_battery_update();metrics.adc_us=platform.clock_us(0)-t;}
   int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;
   uint32_t t=platform.clock_us(0);
   bool editing_before=runtime.keys.station_control||runtime.keys.edit;TrKey held_before=runtime.keys.held;bool fired_before=runtime.keys.fired;uint32_t repeat_before=runtime.keys.repeat;

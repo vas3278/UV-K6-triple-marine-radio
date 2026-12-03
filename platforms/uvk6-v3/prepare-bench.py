@@ -1,4 +1,4 @@
-"""Prepare a dedicated, Triple Marine V3 build with protected reference settings.
+"""Prepare a dedicated, Triple Marine V3 build with independent configuration and protected factory calibration.
 Run in the pinned upstream checkout before configuring CMake.
 """
 from pathlib import Path
@@ -71,3 +71,8 @@ replace_once("App/driver/py25q16.c",
 replace_once("App/driver/py25q16.c",
     "    if (Size >= 16)\n    {\n        SPI_WriteBuf(Buf, Size);",
     "    if (Size > 32)\n    {\n        SPI_WriteBuf(Buf, Size);")
+
+# Transactional short reads use the same byte-transfer path as writes.
+replace_once("App/driver/py25q16.c",
+    "    if (Size >= 16) {\n        SPI_ReadBuf((uint8_t *)pBuffer, Size);",
+    "    if (Size > 64) {\n        SPI_ReadBuf((uint8_t *)pBuffer, Size);")

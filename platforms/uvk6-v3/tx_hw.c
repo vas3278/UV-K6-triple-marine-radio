@@ -4,13 +4,13 @@
 #include "driver/py25q16.h"
 #include "driver/gpio.h"
 #include "audio.h"
-#include "radio.h"
+#include "dcs.h"
 #include "settings.h"
 #include "frequencies.h"
 #include "helper/battery.h"
 #include "misc.h"
+#include "driver/system.h"
 #include <string.h>
-static VFO_Info_t tx_vfo;
 static bool tx_on,pa_safe;
 static uint8_t led_state=255;
 void tr_v3_led(void *ctx,uint8_t state){
@@ -22,7 +22,7 @@ bool tr_v3_tx_inhibit(void *ctx){
 #ifndef TR_V3_ENABLE_TX
  return true;
 #else
- return gBatteryDisplayLevel==0 || gBatteryDisplayLevel>6 || SerialConfigInProgress();
+ return gBatteryDisplayLevel==0 || gBatteryDisplayLevel>6;
 #endif
 }
 static bool tx_start(void *ctx,unsigned owner,TrPower power){
@@ -34,38 +34,43 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  if(p->tx_hz%10u || !p->tx_allowed || !tr_rx_frequency_valid(p->tx_hz) || TX_freq_check(p->tx_hz/10)!=0)return false;
  if(power>TR_HIGH)return false;
  /* V3 output levels are not assumed to equal V1 watts. */
- memset(&tx_vfo,0,sizeof tx_vfo);
- tx_vfo.pRX=&tx_vfo.freq_config_RX;tx_vfo.pTX=&tx_vfo.freq_config_TX;
- tx_vfo.pRX->Frequency=p->rx_hz/10;tx_vfo.pTX->Frequency=p->tx_hz/10;
- if(v->mode==TR_MEMORY){
-  unsigned type=v->user.tx_type,code=v->user.tx_code;
-  if(type>3||(type&&code>=(type==1?50u:104u)))return false;
-  tx_vfo.pTX->CodeType=(DCS_CodeType_t)type;
-  tx_vfo.pTX->Code=code;
- }
- tx_vfo.Modulation=MODULATION_FM;
- tx_vfo.CHANNEL_BANDWIDTH=tr_mod(v)==TR_FMW?BK4819_FILTER_BW_WIDE:BK4819_FILTER_BW_NARROW;
- tx_vfo.OUTPUT_POWER=power==TR_HIGH?OUTPUT_POWER_HIGH:power==TR_MID?OUTPUT_POWER_MID:OUTPUT_POWER_LOW1;
- FREQUENCY_Band_t band=FREQUENCY_GetBand(tx_vfo.pTX->Frequency);
+ unsigned type=v->mode==TR_MEMORY?v->user.tx_type:0,code=v->mode==TR_MEMORY?v->user.tx_code:0;
+ if(type>3||(type&&code>=(type==1?50u:104u)))return false;
+ uint32_t f=p->tx_hz/10;
+ FREQUENCY_Band_t band=FREQUENCY_GetBand(f);
  if(band<0||band>=BAND_N_ELEM)return false;
  uint8_t cal[3];unsigned op=power==TR_HIGH?2u:power==TR_MID?1u:0u;
  PY25Q16_ReadBufferSafe(0x100D0u+16u*(unsigned)band+3u*op,cal,3);
  unsigned max=0;for(unsigned i=0;i<3;i++){if(cal[i]==0||cal[i]==255)return false;if(cal[i]>max)max=cal[i];}
- tx_vfo.TXP_CalculatedSetting=FREQUENCY_CalculateOutputPower(cal[0],cal[1],cal[2],
+ unsigned pa=FREQUENCY_CalculateOutputPower(cal[0],cal[1],cal[2],
   frequencyBandTable[band].lower,(frequencyBandTable[band].lower+frequencyBandTable[band].upper)/2,
-  frequencyBandTable[band].upper,tx_vfo.pTX->Frequency);
- if(tx_vfo.TXP_CalculatedSetting>max)tx_vfo.TXP_CalculatedSetting=max;
- if(!tx_vfo.TXP_CalculatedSetting)return false;
- VFO_Info_t *old_current=gCurrentVfo,*old_rx=gRxVfo;
- gCurrentVfo=&tx_vfo;gRxVfo=&tx_vfo;
+  frequencyBandTable[band].upper,f);
+ if(pa>max)pa=max;
+ if(!pa)return false;
  tr_v3_rx_invalidate();
  BK4819_DisableDTMF();BK4819_DisableScramble();BK4819_WriteRegister(BK4819_REG_70,0);
  BK4819_WriteRegister(BK4819_REG_7D,tr_mic_register(s->mic_level,true));
  tr_v3_led(0,0);
  pa_safe=false;
- RADIO_SetModulation(MODULATION_FM);
- RADIO_SetTxParameters();
- gCurrentVfo=old_current;gRxVfo=old_rx;
+ /* Reference TX hardware sequence, without reference VFOs or application state. */
+ BK4819_SetAF(BK4819_AF_FM);
+ BK4819_WriteRegister(0x31,BK4819_ReadRegister(0x31)&0xfffeu);
+ BK4819_WriteRegister(0x42,0x6b5a);BK4819_WriteRegister(0x2a,0x7400);
+ BK4819_WriteRegister(0x2b,0);BK4819_WriteRegister(0x2f,0x9890);
+ BK4819_WriteRegister(0x54,0x9009);BK4819_WriteRegister(0x55,0x31a9);
+ BK4819_SetRegValue(afDacGainRegSpec,0xF);
+ BK4819_WriteRegister(BK4819_REG_3D,0x2AAB);
+ BK4819_SetRegValue(afcDisableRegSpec,false);
+ BK4819_SetAGC(true);BK4819_InitAGC(false);
+ BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,false);
+ BK4819_SetFilterBandwidth(tr_mod(v)==TR_FMW?BK4819_FILTER_BW_WIDE:BK4819_FILTER_BW_NARROW,false);
+ BK4819_SetFrequency(f);BK4819_SetCompander(0);BK4819_PrepareTransmit();
+ SYSTEM_DelayMs(10);BK4819_PickRXFilterPathBasedOnFrequency(f);
+ BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,true);
+ SYSTEM_DelayMs(5);BK4819_SetupPowerAmplifier(pa,f);SYSTEM_DelayMs(10);
+ if(type==1)BK4819_SetCTCSSFrequency(CTCSS_Options[code]);
+ else if(type>=2)BK4819_SetCDCSSCodeWord(DCS_GetGolayCodeWord((DCS_CodeType_t)type,code));
+ else BK4819_ExitSubAu();
  tr_v3_led(0,2);
  tx_on=true;return true;
 }

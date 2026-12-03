@@ -3,7 +3,7 @@
 #include "driver/bk4819.h"
 #include "driver/gpio.h"
 #include "audio.h"
-#include "settings.h"
+#include "factory_hw.h"
 #include "dcs.h"
 static TrTelemetryMetrics *metrics;
 static uint32_t last_sample;
@@ -18,7 +18,7 @@ static void configure_rx(TrMod mod){
  bool am=mod==TR_AM;
  if(!rx_config_valid){
   BK4819_SetupSquelch(0,0,127,127,255,255);
-  unsigned gain=gEeprom.VOLUME_GAIN,dac=gEeprom.DAC_GAIN;
+  unsigned gain=tr_v3_volume_gain,dac=tr_v3_dac_gain;
   if(gain>63)gain=58;
   if(dac>15)dac=8;
   BK4819_WriteRegister(BK4819_REG_48,(11u<<12)|(gain<<4)|dac);
