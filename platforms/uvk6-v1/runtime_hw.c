@@ -297,17 +297,17 @@ _Noreturn void TRIPLE_Run(void){
  if(us-keys>=5000u){keys=us;uint32_t kt=gTriple.diag_mode==TR_DIAG_LEGACY?probe.clock_us(probe.ctx):0;TrKey k=keymap(KEYBOARD_PollTriple(&raw));if(k!=candidate){candidate=k;key_since=ms;}else if(ms-key_since>=20u)key=candidate;if((gTriple.diag_mode==TR_DIAG_LEGACY))key_us=probe.clock_us(probe.ctx)-kt;}
  int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;uint32_t t=probe.clock_us(probe.ctx);
  if(ms-battery_ms>=125u){battery_ms=ms;uint32_t at=gTriple.diag_mode==TR_DIAG_LEGACY?probe.clock_us(probe.ctx):0;BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);if((gTriple.diag_mode==TR_DIAG_LEGACY))adc_us=probe.clock_us(probe.ctx)-at;}
- TrKey held_before=runtime.keys.held;bool fired_before=runtime.keys.fired;uint32_t repeat_before=runtime.keys.repeat;
+ bool editing_before=runtime.keys.station_control||runtime.keys.edit;TrKey held_before=runtime.keys.held;bool fired_before=runtime.keys.fired;uint32_t repeat_before=runtime.keys.repeat;
  TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&io,&tx_io,t,ms,key,raw,tx_inhibit());
  if(ev==EV_SAVE){mute(0,true);tx_stop(0);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);tr_store_payload(current,&gTriple,0);runtime.notice=(user_save()&&(!memcmp(saved,current,64)||store_save()))?1:2;runtime.notice_since=ms;}
  /* Persistent fields change through key actions (including release/repeat),
   * or selected VRS during diagnostic TX. No serialization in idle polling. */
- if(held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u)){
+ if(!runtime.keys.station_control&&!runtime.keys.edit&&(editing_before||held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u))){
   tr_store_payload(current,&gTriple,0);
   if(memcmp(current,pending,64)){memcpy(pending,current,64);dirty_since=ms;}
   if(ev==EV_SAVE && runtime.notice==1)memcpy(saved,current,64);
  }
- if(memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&raw==0u&&key==KNONE&&!tx_on&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
+ if(!runtime.keys.station_control&&!runtime.keys.edit&&memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&raw==0u&&key==KNONE&&!tx_on&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
   if(store_save())memcpy(saved,pending,64);else dirty_since=ms;
  }
  led_tick(ms);
@@ -335,7 +335,8 @@ _Noreturn void TRIPLE_Run(void){
  gBacklightCountdown_500ms=0;
  if(BACKLIGHT_GetBrightness()!=target)BACKLIGHT_SetBrightness(target);
  if(runtime.rx.phase==TR_IDLE || runtime.rx.phase==TR_ZERO || runtime.rx.phase==TR_MONITOR || (runtime.rx.phase==TR_ACTIVE && (uint32_t)(t-runtime.rx.window.start)<500u) || (runtime.rx.phase==TR_SETTLE && us-runtime.rx.since<2000u)){
- if(!lcd.pending && ms-draw>=100u){
+ if(!lcd.pending&&(runtime.keys.refresh_requested||ms-draw>=100u)){
+  runtime.keys.refresh_requested=false;
  draw=ms;uint32_t rt=gTriple.diag_mode==TR_DIAG_LEGACY?probe.clock_us(probe.ctx):0;
  TrDisplayView v;tr_runtime_view(&runtime,&gTriple,ms,gBatteryDisplayLevel,&v);
  /* Ignore invisible clocks and diagnostic fields in the ordinary view. */

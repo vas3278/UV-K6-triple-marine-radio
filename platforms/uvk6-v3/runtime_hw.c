@@ -91,7 +91,7 @@ _Noreturn void tr_v3_run(void){
   if(ms-battery_ms>=125u){battery_ms=ms;uint32_t t=platform.clock_us(0);BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);metrics.adc_us=platform.clock_us(0)-t;}
   int oldslot=runtime.rx.slot;TrRxPhase oldphase=runtime.rx.phase;
   uint32_t t=platform.clock_us(0);
-  TrKey held_before=runtime.keys.held;bool fired_before=runtime.keys.fired;uint32_t repeat_before=runtime.keys.repeat;
+  bool editing_before=runtime.keys.station_control||runtime.keys.edit;TrKey held_before=runtime.keys.held;bool fired_before=runtime.keys.fired;uint32_t repeat_before=runtime.keys.repeat;
   TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&platform.rx,&platform.tx,t,ms,loop.key,loop.raw,tr_v3_runtime_inhibit(platform.tx_inhibit(0),loop.raw,runtime.tx.phase));
   if(ev==EV_SAVE){
    platform.rx.mute(platform.rx.ctx,true);tr_v3_rx_invalidate();
@@ -101,13 +101,13 @@ _Noreturn void tr_v3_run(void){
    bool ok=storage_ok&&tr_v3_storage_save(&storage,&gTriple,true)&&(!memcmp(saved,current,64)||tr_v3_storage_save(&storage,&gTriple,false));
    runtime.notice=ok?1:2;runtime.notice_since=ms;if(ok)memcpy(saved,current,64);
   }
-  if(held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u)){
+  if(!runtime.keys.station_control&&!runtime.keys.edit&&(editing_before||held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u))){
    tr_store_payload(current,&gTriple,0);
    if(memcmp(current,pending,64)){memcpy(pending,current,64);dirty_since=ms;}
   }
   /* Commit settings only with no PTT, in an idle RF window. No repeated
    * writes to unchanged payload and no erase/program during TX. */
-  if(storage_ok&&memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
+  if(storage_ok&&!runtime.keys.station_control&&!runtime.keys.edit&&memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
    if(tr_v3_storage_save(&storage,&gTriple,false))memcpy(saved,pending,64);
    else{dirty_since=ms;runtime.notice=2;runtime.notice_since=ms;}
   }
@@ -126,7 +126,8 @@ _Noreturn void tr_v3_run(void){
   led_tick(ms);
   platform.backlight(0,tr_loop_light(&loop,&gTriple,&runtime,ev,tx));
   if(tr_loop_display_due(&runtime,us,t)){
-   if(!lcd.pending&&ms-draw>=100u){
+   if(!lcd.pending&&(runtime.keys.refresh_requested||ms-draw>=100u)){
+  runtime.keys.refresh_requested=false;
     draw=ms;uint32_t r=platform.clock_us(0);TrDisplayView view;tr_runtime_view(&runtime,&gTriple,ms,platform.battery_level(0),&view);
     if(!view.menu&&!view.channel_open&&!view.channel_list&&!view.station_control)view.ants_phase=0;
     if(view.tx<0&&!view.menu)view.menu_blink=false;
