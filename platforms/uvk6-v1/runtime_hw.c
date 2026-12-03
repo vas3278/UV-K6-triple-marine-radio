@@ -124,7 +124,7 @@ static bool tune(void *ctx,uint32_t hz,TrMod mod){
  if(!ok)rx_config_valid=false;
  return ok;
 }
-static bool sample(void *ctx,TrProbeSample *p){(void)ctx;uint32_t t=probe.clock_us(probe.ctx);if((gTriple.diag_mode==TR_DIAG_LEGACY)&&have_sample){uint32_t gap=t-last_sample;tr_timing_add(&tr_diag_gap,gap);if(gap>1000u)tr_diag_late++;if(gap>=2000u)tr_diag_missed+=gap/1000u-1u;}if(gTriple.diag_mode==TR_DIAG_LEGACY){last_sample=t;have_sample=true;}bool ok=probe.read(probe.ctx,p);
+static bool sample(void *ctx,TrProbeSample *p){(void)ctx;uint32_t t=probe.clock_us(probe.ctx);bool ok=probe.read(probe.ctx,p);
  if(ok && runtime.rx.slot>=0 && runtime.rx.slot<3){
   unsigned type=runtime.rx.tone_type[runtime.rx.slot];
   if(type&&(BK4819_ReadRegister(BK4819_REG_0C)&1u)){
