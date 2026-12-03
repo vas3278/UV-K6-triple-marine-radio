@@ -76,7 +76,8 @@ _Noreturn void tr_v3_run(void){
  TrNorIO nor;tr_v3_flash_bind(&nor);
  bool storage_ok=tr_v3_storage_init(&storage,&nor);
  bool save_failed=false;
- if(storage_ok){tr_storage_store_load(&storage.store,&gTriple);tr_storage_user_load(&storage.store,&gTriple);}
+ if(storage_ok){bool repaired=tr_v3_storage_recover(&storage,&gTriple);if(!repaired){runtime.notice=2;runtime.notice_since=0;}}
+ else {runtime.notice=2;runtime.notice_since=0;}
  uint8_t saved[64],pending[64],current[64];uint32_t dirty_since=0;
  tr_store_payload(saved,&gTriple,0);memcpy(pending,saved,sizeof saved);
  TrLoop loop;tr_loop_init(&loop,platform.clock_us(0));
@@ -109,7 +110,7 @@ _Noreturn void tr_v3_run(void){
   }
   /* Commit settings only with no PTT, in an idle RF window. No repeated
    * writes to unchanged payload and no erase/program during TX. */
-  if(storage_ok&&!save_failed&&!runtime.keys.station_control&&!runtime.keys.edit&&memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
+  if(storage_ok&&!save_failed&&!runtime.keys.station_control&&!runtime.keys.edit&&!runtime.keys.menu&&!runtime.keys.channel_open&&!runtime.keys.channel_list&&memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
    if(tr_v3_storage_save(&storage,&gTriple,false))memcpy(saved,pending,64);
    else{save_failed=true;runtime.notice=2;runtime.notice_since=ms;}
   }

@@ -10,5 +10,6 @@ typedef struct {
  bool failed;
 } TrV3Storage;
 bool tr_v3_storage_init(TrV3Storage *,const TrNorIO *);
+bool tr_v3_storage_recover(TrV3Storage *,TrState *);
 bool tr_v3_storage_save(TrV3Storage *,TrState *,bool users);
 #endif

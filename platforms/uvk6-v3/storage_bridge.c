@@ -31,7 +31,9 @@ static bool prepare(TrV3Storage *b,unsigned i){
  if(is_owned(b,i)){
   b->owned&=(uint8_t)~(1u<<i);
   if(!b->io.erase(b->io.ctx,a)||!blank(b,a))return false;
- }else if(!blank(b,a))return false;
+ }else if(!blank(b,a)){
+  if(!(b->available&(1u<<i))||!b->io.erase(b->io.ctx,a)||!blank(b,a))return false;
+ }
  if(!program(b,a+TR_V3_SECTOR-sizeof tag,tag,sizeof tag))return false;
  b->owned|=1u<<i;return true;
 }
@@ -80,4 +82,31 @@ bool tr_v3_storage_save(TrV3Storage *b,TrState *s,bool users){
   b->store.store_bank=bank;b->store.store_seq++;
  }
  return true;
+}
+
+/* Boot repair is intentionally limited to sectors already owned or fully erased.
+ * Unknown nonempty sectors are not evidence of ownership. Never erase them.
+ * Both settings and channels are restored independently; the last valid bank
+ * is retained until the new bank has been programmed and verified. */
+bool tr_v3_storage_recover(TrV3Storage *b,TrState *s){
+ if(!b||!s||!b->io.erase||!b->io.program)return false;
+ uint8_t rec[64],hdr[32];unsigned valid=0;
+ for(unsigned i=0;i<2;i++){
+  rd(b,bases[i],rec,sizeof rec);
+  if(tr_store_decode(rec,s))valid|=1u<<i;
+ }
+ tr_storage_store_load(&b->store,s);
+ for(unsigned i=0;i<2;i++)if(tr_storage_user_check(&b->store,i,hdr))valid|=4u<<i;
+ tr_storage_user_load(&b->store,s);
+ if(b->failed)return false;
+ bool ok=true;
+ for(unsigned kind=0;kind<2;kind++){
+  unsigned pair=(valid>>(2*kind))&3u;
+  if(pair==3)continue;
+  unsigned attempts=pair?1:2;
+  for(unsigned j=0;j<attempts;j++){
+   if(!tr_v3_storage_save(b,s,kind!=0)){ok=false;break;}
+  }
+ }
+ return ok;
 }
