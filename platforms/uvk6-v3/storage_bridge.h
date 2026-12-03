@@ -6,7 +6,7 @@
 typedef struct {
  TrStorage store;
  TrNorIO io;
- uint8_t owned;
+ uint8_t owned, available;
  bool failed;
 } TrV3Storage;
 bool tr_v3_storage_init(TrV3Storage *,const TrNorIO *);

@@ -59,3 +59,15 @@ for path in ("App/driver/py25q16.c", "App/driver/py25q16.h"):
     for feature in ("ENABLE_FEAT_F4HWN_MULTIBOOT", "ENABLE_AIRCOPY_FLASH"):
         old = "#if defined(ENABLE_FEAT_F4HWN_EXT_FLASH_RW) || defined(" + feature + ")"
         replace_once(path, old, old + " || defined(TR_V3_TRANSACTIONAL_STORAGE)")
+
+# Small transactional records use byte transfers, independent of the DMA
+# write path. Retain DMA for large reference reads. Wait before WREN.
+replace_once("App/driver/py25q16.c",
+    "    WriteEnable();\n    WaitWIP();\n\n    CS_Assert();",
+    "    WaitWIP();\n    WriteEnable();\n\n    CS_Assert();")
+replace_once("App/driver/py25q16.c",
+    "    WriteEnable();\n    // WaitWIP();",
+    "    WaitWIP();\n    WriteEnable();")
+replace_once("App/driver/py25q16.c",
+    "    if (Size >= 16)\n    {\n        SPI_WriteBuf(Buf, Size);",
+    "    if (Size > 32)\n    {\n        SPI_WriteBuf(Buf, Size);")

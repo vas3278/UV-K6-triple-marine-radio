@@ -75,6 +75,7 @@ _Noreturn void tr_v3_run(void){
  platform.tx.stop(platform.tx.ctx);
  TrNorIO nor;tr_v3_flash_bind(&nor);
  bool storage_ok=tr_v3_storage_init(&storage,&nor);
+ bool save_failed=false;
  if(storage_ok){tr_storage_store_load(&storage.store,&gTriple);tr_storage_user_load(&storage.store,&gTriple);}
  uint8_t saved[64],pending[64],current[64];uint32_t dirty_since=0;
  tr_store_payload(saved,&gTriple,0);memcpy(pending,saved,sizeof saved);
@@ -99,17 +100,18 @@ _Noreturn void tr_v3_run(void){
    tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);
    tr_store_payload(current,&gTriple,0);
    bool ok=storage_ok&&tr_v3_storage_save(&storage,&gTriple,true)&&(!memcmp(saved,current,64)||tr_v3_storage_save(&storage,&gTriple,false));
-   runtime.notice=ok?1:2;runtime.notice_since=ms;if(ok)memcpy(saved,current,64);
+   runtime.notice=ok?1:2;runtime.notice_since=ms;save_failed=!ok;
+   if(ok){memcpy(saved,current,64);memcpy(pending,current,64);}
   }
   if(!runtime.keys.station_control&&!runtime.keys.edit&&(editing_before||held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u))){
    tr_store_payload(current,&gTriple,0);
-   if(memcmp(current,pending,64)){memcpy(pending,current,64);dirty_since=ms;}
+   if(memcmp(current,pending,64)){memcpy(pending,current,64);dirty_since=ms;save_failed=false;}
   }
   /* Commit settings only with no PTT, in an idle RF window. No repeated
    * writes to unchanged payload and no erase/program during TX. */
-  if(storage_ok&&!runtime.keys.station_control&&!runtime.keys.edit&&memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
+  if(storage_ok&&!save_failed&&!runtime.keys.station_control&&!runtime.keys.edit&&memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
    if(tr_v3_storage_save(&storage,&gTriple,false))memcpy(saved,pending,64);
-   else{dirty_since=ms;runtime.notice=2;runtime.notice_since=ms;}
+   else{save_failed=true;runtime.notice=2;runtime.notice_since=ms;}
   }
   uint32_t nt=platform.clock_us(0);
   metrics.tick_us=nt-t;tr_timing_add(&metrics.tr_diag_tick,metrics.tick_us);

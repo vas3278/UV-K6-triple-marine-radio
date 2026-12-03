@@ -44,7 +44,10 @@ static void wr(void *ctx,uint32_t a,const uint8_t *p){TrV3Storage *b=ctx;(void)a
 bool tr_v3_storage_init(TrV3Storage *b,const TrNorIO *io){
  if(!b||!io||!io->read)return false;
  memset(b,0,sizeof *b);b->io=*io;
- for(unsigned i=0;i<4;i++)if(is_owned(b,i))b->owned|=1u<<i;
+ for(unsigned i=0;i<4;i++){
+  if(is_owned(b,i)){b->owned|=1u<<i;b->available|=1u<<i;}
+  else if(blank(b,bases[i]))b->available|=1u<<i;
+ }
  b->store=(TrStorage){.ctx=b,.read=rd,.write8=wr,.rx_addr={TR_V3_SETTINGS_A,TR_V3_SETTINGS_B},.user_addr={TR_V3_USERS_A,TR_V3_USERS_B}};
  return true;
 }
@@ -52,7 +55,16 @@ _Static_assert(TR_USER_BANK_SIZE<=TR_V3_SECTOR-sizeof tag,"user bank overlaps ow
 bool tr_v3_storage_save(TrV3Storage *b,TrState *s,bool users){
  if(!b||!s||!b->io.erase||!b->io.program||s->user_count>TR_USER_MAX)return false;
  unsigned bank=(users?b->store.user_bank:b->store.store_bank)^1u;
- unsigned i=bank+(users?2u:0u);uint32_t a=bases[i];
+ unsigned offset=users?2u:0u;
+ unsigned i=bank+offset;
+ /* On first use there is no committed active record to protect. Prefer
+  * the alternate blank bank if the nominal destination contains foreign data. */
+ if(!(b->available&(1u<<i))){
+  if((users?b->store.user_seq:b->store.store_seq)!=0u)return false;
+  bank^=1u;i=bank+offset;
+  if(!(b->available&(1u<<i)))return false;
+ }
+ uint32_t a=bases[i];
  if(!prepare(b,i))return false;
  if(users){
   uint8_t h[32]={0},rec[24];tr_store_put(h,4,0x37525355u);tr_store_put(h+4,4,b->store.user_seq+1u);h[8]=s->user_count;
