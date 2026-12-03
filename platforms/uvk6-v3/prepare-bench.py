@@ -1,5 +1,5 @@
 """Prepare a dedicated, Triple Marine V3 build with protected reference settings.
-Run in the pinned upstream checkout after reference compilation.
+Run in the pinned upstream checkout before configuring CMake.
 """
 from pathlib import Path
 
@@ -52,3 +52,10 @@ for sig,args in [
         sig+"\n{"+args+"}\n\nstatic "+sig.replace(name,name+"_unused",1)+"\n{")
 # Require standalone build to reserve 2 KiB stack instead of 1 KiB.
 replace_once("Core/py32f071xb.ld", "_Min_Stack_Size = 0x400;", "_Min_Stack_Size = 0x800;")
+
+# Expose only the physical NOR primitives to Triple Marine, not the upstream
+# host dump/restore UART protocol or multiboot bank mapping.
+for path in ("App/driver/py25q16.c", "App/driver/py25q16.h"):
+    for feature in ("ENABLE_FEAT_F4HWN_MULTIBOOT", "ENABLE_AIRCOPY_FLASH"):
+        old = "#if defined(ENABLE_FEAT_F4HWN_EXT_FLASH_RW) || defined(" + feature + ")"
+        replace_once(path, old, old + " || defined(TR_V3_TRANSACTIONAL_STORAGE)")

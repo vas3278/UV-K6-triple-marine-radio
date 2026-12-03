@@ -72,8 +72,14 @@ jobs:
           ref: 83bb4dc1c441c14070b93833dd036eac1937313e
           path: v3-reference
           persist-credentials: false
-      - name: Install compiler
-        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build
+      - name: Install pinned compiler
+        run: |
+          set -eu
+          f=arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz
+          curl --fail --location --retry 3 -o "$f" "https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/$f"
+          echo "62a63b981fe391a9cbad7ef51b17e49aeaa3e7b0d029b36ca1e9c3b2a9b78823  $f" | sha256sum -c -
+          tar -xJf "$f" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/${f%.tar.xz}/bin" >> "$GITHUB_PATH"
       - name: Build standalone V3 RX-TX candidate
         working-directory: v3-reference
         run: |
@@ -81,7 +87,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/platforms/uvk6-v3/link-check.cmake" triple-link.cmake
           printf '\ninclude(triple-link.cmake)\n' >> CMakeLists.txt
           python3 "$GITHUB_WORKSPACE/platforms/uvk6-v3/prepare-bench.py"
-          cmake --preset Custom -DENABLE_USB=OFF -DENABLE_NO_HEAP=ON -DENABLE_FEAT_F4HWN_EXT_FLASH_RW=ON -DENABLE_FEAT_F4HWN_MULTIBOOT=OFF -DENABLE_FEAT_F4HWN_FW_ASSETS=OFF -DAUTHOR_STRING_2=TRIPLE -DVERSION_STRING_2=EXP083-V3 -DTARGET=triple-v3-bench
+          cmake --preset Custom -DENABLE_USB=OFF -DENABLE_NO_HEAP=ON -DENABLE_FEAT_F4HWN_EXT_FLASH_RW=OFF -DENABLE_FEAT_F4HWN_MULTIBOOT=OFF -DENABLE_FEAT_F4HWN_FW_ASSETS=OFF -DAUTHOR_STRING_2=TRIPLE -DVERSION_STRING_2=EXP083-V3 -DTARGET=triple-v3-bench
           cmake --build --preset Custom -j2
           arm-none-eabi-size -A build/Custom/triple-v3-bench.elf | tee "$GITHUB_WORKSPACE/v3-size.log"
           mkdir -p "$GITHUB_WORKSPACE/v3-dist"

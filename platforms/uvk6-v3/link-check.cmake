@@ -13,3 +13,6 @@ endforeach()
 target_include_directories(${EXE_NAME} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/App" "${TR_ROOT}")
 
 target_compile_definitions(${EXE_NAME} PRIVATE TR_V3_STANDALONE=1 TR_V3_TRANSACTIONAL_STORAGE=1 TR_V3_ENABLE_TX=1)
+
+# The physical flash primitives are compiled in the upstream App target.
+target_compile_definitions(App PRIVATE TR_V3_TRANSACTIONAL_STORAGE=1)
