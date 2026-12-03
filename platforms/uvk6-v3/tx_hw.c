@@ -1,4 +1,5 @@
 #include "tx_hw.h"
+#include "power.h"
 #include "rx_hw.h"
 #include "driver/bk4819.h"
 #include "driver/py25q16.h"
@@ -39,13 +40,34 @@ static bool tx_start(void *ctx,unsigned owner,TrPower power){
  uint32_t f=p->tx_hz/10;
  FREQUENCY_Band_t band=FREQUENCY_GetBand(f);
  if(band<0||band>=BAND_N_ELEM)return false;
- uint8_t cal[3];unsigned op=power==TR_HIGH?2u:power==TR_MID?1u:0u;
- PY25Q16_ReadBufferSafe(0x100D0u+16u*(unsigned)band+3u*op,cal,3);
- unsigned max=0;for(unsigned i=0;i<3;i++){if(cal[i]==0||cal[i]==255)return false;if(cal[i]>max)max=cal[i];}
- unsigned pa=FREQUENCY_CalculateOutputPower(cal[0],cal[1],cal[2],
-  frequencyBandTable[band].lower,(frequencyBandTable[band].lower+frequencyBandTable[band].upper)/2,
-  frequencyBandTable[band].upper,f);
- if(pa>max)pa=max;
+ unsigned op=power==TR_HIGH?2u:power==TR_MID?1u:0u;
+ unsigned pa=0;
+ uint8_t cal[3];
+ if(band==BAND3_137MHz){
+  unsigned ref[3];
+  for(unsigned j=0;j<3;j++){
+   PY25Q16_ReadBufferSafe(0x100D0u+16u*(unsigned)band+3u*j,cal,3);
+   for(unsigned k=0;k<3;k++){
+    if(cal[k]==0||cal[k]==255)return false;
+    cal[k]=tr_v3_power_reference(cal[k],j);
+   }
+   unsigned max=cal[0];for(unsigned k=1;k<3;k++)if(cal[k]>max)max=cal[k];
+   ref[j]=FREQUENCY_CalculateOutputPower(cal[0],cal[1],cal[2],
+    frequencyBandTable[band].lower,(frequencyBandTable[band].lower+frequencyBandTable[band].upper)/2,
+    frequencyBandTable[band].upper,f);
+   if(ref[j]>max)ref[j]=max;
+  }
+  if(!ref[0]||ref[0]>ref[1]||ref[1]>ref[2])return false;
+  pa=tr_v3_power_target(p->tx_hz,op,ref);
+ }else{
+  /* No increased PA drive outside the measured VHF band. */
+  PY25Q16_ReadBufferSafe(0x100D0u+16u*(unsigned)band+3u*op,cal,3);
+  unsigned max=0;for(unsigned i=0;i<3;i++){if(cal[i]==0||cal[i]==255)return false;if(cal[i]>max)max=cal[i];}
+  pa=FREQUENCY_CalculateOutputPower(cal[0],cal[1],cal[2],
+   frequencyBandTable[band].lower,(frequencyBandTable[band].lower+frequencyBandTable[band].upper)/2,
+   frequencyBandTable[band].upper,f);
+  if(pa>max)pa=max;
+ }
  if(!pa)return false;
  tr_v3_rx_invalidate();
  BK4819_DisableDTMF();BK4819_DisableScramble();BK4819_WriteRegister(BK4819_REG_70,0);
