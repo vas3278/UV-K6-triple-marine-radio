@@ -365,7 +365,7 @@ _Noreturn void TRIPLE_Run(void){
 #ifdef ENABLE_UART
   if(gTriple.diag_mode==TR_DIAG_LEGACY){uint32_t ut=probe.clock_us(probe.ctx);if(diag_config(ms))diag_poll(ms);uart_us=probe.clock_us(probe.ctx)-ut;}else if(gTriple.diag_mode==TR_DIAG_WINDOWS){if(diag_config(ms)){TrWindowDiag *d=&runtime.rx.wd;if(runtime.rx.windows_diag){
 #if TR_UART_TX_DMA
- unsigned n=d->head>=d->tail?d->head-d->tail:TR_WD_RING-d->tail;
+ unsigned n=d->head>=d->tail?(unsigned)d->head-(unsigned)d->tail:TR_WD_RING-(unsigned)d->tail;
  d->tail=(d->tail+tx_write(d->ring+d->tail,n,ms))&(TR_WD_RING-1u);
 #else
  for(unsigned j=0;j<8&&d->tail!=d->head&&!(UART1->IF & UART_IF_TXFIFO_FULL_MASK);j++){UART1->TDR=d->ring[d->tail];d->tail=(d->tail+1u)&(TR_WD_RING-1u);}
