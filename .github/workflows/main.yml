@@ -49,11 +49,11 @@ jobs:
           cp f4hwn artifacts/firmware.elf
           cp f4hwn.map artifacts/firmware.map
           cp f4hwn.bin artifacts/firmware.bin
-          cp f4hwn.packed.bin artifacts/TripleMarine-UVK6-V1-V2-1.087-RX-TX.packed.bin
+          cp f4hwn.packed.bin artifacts/TripleMarine-UVK6-V1-V2-1.088-RX-TX.packed.bin
           (cd artifacts && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: TripleMarine-UVK6-V1-V2-1.087-RX-TX-${{ github.sha }}
+          name: TripleMarine-UVK6-V1-V2-1.088-RX-TX-${{ github.sha }}
           path: |
             artifacts/
             build.log
@@ -87,18 +87,18 @@ jobs:
           cp "$GITHUB_WORKSPACE/platforms/uvk6-v3/link-check.cmake" triple-link.cmake
           printf '\ninclude(triple-link.cmake)\n' >> CMakeLists.txt
           python3 "$GITHUB_WORKSPACE/platforms/uvk6-v3/prepare-bench.py"
-          cmake --preset Custom -DENABLE_USB=OFF -DENABLE_NO_HEAP=ON -DENABLE_FEAT_F4HWN_EXT_FLASH_RW=OFF -DENABLE_FEAT_F4HWN_MULTIBOOT=OFF -DENABLE_FEAT_F4HWN_FW_ASSETS=OFF -DAUTHOR_STRING_2=TRIPLE -DVERSION_STRING_2=1.087-V3 -DTARGET=triple-v3-bench
+          cmake --preset Custom -DENABLE_USB=OFF -DENABLE_NO_HEAP=ON -DENABLE_FEAT_F4HWN_EXT_FLASH_RW=OFF -DENABLE_FEAT_F4HWN_MULTIBOOT=OFF -DENABLE_FEAT_F4HWN_FW_ASSETS=OFF -DAUTHOR_STRING_2=TRIPLE -DVERSION_STRING_2=1.088-V3 -DTARGET=triple-v3-bench
           cmake --build --preset Custom -j2
           arm-none-eabi-size -A build/Custom/triple-v3-bench.elf | tee "$GITHUB_WORKSPACE/v3-size.log"
           mkdir -p "$GITHUB_WORKSPACE/v3-dist"
-          cp build/Custom/triple-v3-bench.bin "$GITHUB_WORKSPACE/v3-dist/TripleMarine-UVK6-V3-1.087-RX-TX.bin"
+          cp build/Custom/triple-v3-bench.bin "$GITHUB_WORKSPACE/v3-dist/TripleMarine-UVK6-V3-1.088-RX-TX.bin"
           cp build/Custom/triple-v3-bench.map "$GITHUB_WORKSPACE/v3-dist/"
           cp "$GITHUB_WORKSPACE/v3-size.log" "$GITHUB_WORKSPACE/v3-dist/size.log"
-          python3 "$GITHUB_WORKSPACE/platforms/uvk6-v3/validate-image.py" "$GITHUB_WORKSPACE/v3-dist/TripleMarine-UVK6-V3-1.087-RX-TX.bin"
+          python3 "$GITHUB_WORKSPACE/platforms/uvk6-v3/validate-image.py" "$GITHUB_WORKSPACE/v3-dist/TripleMarine-UVK6-V3-1.088-RX-TX.bin"
           cp "$GITHUB_WORKSPACE/platforms/uvk6-v3/BENCH.md" "$GITHUB_WORKSPACE/v3-dist/README.md"
       - uses: actions/upload-artifact@v4
         with:
-          name: TripleMarine-UVK6-V3-1.087-RX-TX-${{ github.sha }}
+          name: TripleMarine-UVK6-V3-1.088-RX-TX-${{ github.sha }}
           path: v3-dist/
           if-no-files-found: error
   rt880g:
@@ -115,10 +115,14 @@ jobs:
           echo "62a63b981fe391a9cbad7ef51b17e49aeaa3e7b0d029b36ca1e9c3b2a9b78823  $f" | sha256sum -c -
           tar -xJf "$f" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/${f%.tar.xz}/bin" >> "$GITHUB_PATH"
+      - name: RT880G navigation and survival host tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/navigation.c platforms/radtel-tr880g/survival.c platforms/radtel-tr880g/nav_test.c -lm -o /tmp/rt880-nav-test
+          /tmp/rt880-nav-test
       - name: Compile core and link inert Cortex-M4 integration harness
         run: python3 platforms/radtel-tr880g/build.py
       - uses: actions/upload-artifact@v4
         with:
-          name: RT880G-1.087-LINK-CHECK-NOT-FLASHABLE-${{ github.sha }}
+          name: RT880G-1.088-LINK-CHECK-NOT-FLASHABLE-${{ github.sha }}
           path: build/rt880g/
           if-no-files-found: error

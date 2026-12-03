@@ -23,6 +23,11 @@ for obj in sources:
     dest = out / Path(obj).name
     run("arm-none-eabi-gcc", *flags, "-c", src, "-o", dest)
     objects.append(dest)
+# Platform-specific modules are separate from UV-K6 production sources.
+for name in ("navigation", "survival"):
+    dest = out / (name + ".o")
+    run("arm-none-eabi-gcc", *flags, "-c", root / "platforms/radtel-tr880g" / (name + ".c"), "-o", dest)
+    objects.append(dest)
 linked = out / "triple-rt880g-core.o"
 run("arm-none-eabi-gcc", *flags[:3], "-nostdlib", "-r", *objects, "-o", linked)
 # Link a non-executable-on-reset integration harness. Retain all production objects.
