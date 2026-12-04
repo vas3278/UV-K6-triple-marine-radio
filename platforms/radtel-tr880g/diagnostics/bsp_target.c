@@ -1,5 +1,5 @@
 /* ARM-only binding. Not invoked by the inert link-check reset vector. */
-#include "bsp_startup.h"
+#include "bsp_target.h"
 #if !defined(__arm__) && !defined(__thumb__)
 #error ARM target required
 #endif
