@@ -129,6 +129,8 @@ jobs:
           /tmp/rt880-diag-learn
           cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/diag_gsv.c platforms/radtel-tr880g/diagnostics/diag_ident.c platforms/radtel-tr880g/diagnostics/diag_probe.c platforms/radtel-tr880g/diagnostics/test_probe.c -o /tmp/rt880-diag-probe
           /tmp/rt880-diag-probe
+          cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/diag_{core,events,stream,learn,gsv,ident,probe,app,ui}.c platforms/radtel-tr880g/diagnostics/test_app.c -o /tmp/rt880-diag-app
+          /tmp/rt880-diag-app
 
       - name: RT880G candidate TFT geometry tests
         run: python3 platforms/radtel-tr880g/ui-layout.py
