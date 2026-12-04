@@ -81,6 +81,18 @@ ENABLE_OVERLAY                  ?= 0
 ENABLE_LTO                      ?= 1
 ENABLE_EXPERIMENTAL_CLFAGS      ?= 1
 
+# Hardware selection (unsupported targets fail closed in their target.mk).
+RADIO_TARGET ?= uvk6-v1
+SUPPORTED_RADIO_TARGETS := uvk6-v1 uvk6-v3 radtel-tr880g
+ifeq ($(filter $(RADIO_TARGET),$(SUPPORTED_RADIO_TARGETS)),)
+$(error Unsupported RADIO_TARGET='$(RADIO_TARGET)')
+endif
+ifneq ($(words $(RADIO_TARGET)),1)
+$(error Exactly one RADIO_TARGET is required)
+endif
+include platforms/$(RADIO_TARGET)/target.mk
+include triple/core.mk
+
 #############################################################
 
 ifeq ($(ENABLE_FEAT_F4HWN),1)
@@ -146,20 +158,7 @@ ifeq ($(ENABLE_AIRCOPY),1)
 	OBJS += app/aircopy.o
 endif
 OBJS += app/app.o
-OBJS += triple/triple.o
-OBJS += triple/integration.o
-OBJS += triple/runtime.o triple/tx_fsm.o
-OBJS += triple/runtime_hw.o triple/probe_hw.o
-OBJS += triple/display.o
-OBJS += triple/controls.o
-OBJS += triple/ptt.o
-OBJS += triple/ptt_input.o
-OBJS += triple/plans.o
-OBJS += triple/squelch.o
-OBJS += triple/scheduler.o
-OBJS += triple/window.o
-OBJS += triple/environment.o
-OBJS += triple/detector.o
+OBJS += $(TRIPLE_CORE_OBJS) $(RADIO_ADAPTER_OBJS)
 OBJS += app/chFrScanner.o
 OBJS += app/common.o
 OBJS += app/dtmf.o
@@ -261,7 +260,7 @@ ifeq ($(ENABLE_FEAT_F4HWN),1)
 	VERSION_STRING_1 ?= v0.22
 
 	AUTHOR_STRING_2 ?= TRIPLE
-	VERSION_STRING_2 ?= v0.3.0
+	VERSION_STRING_2 ?= 1.088
 
 	EDITION_STRING ?= Custom
 
@@ -287,22 +286,22 @@ else
 	#VERSION_STRING := 230930b
 endif
 
-ASFLAGS = -c -mcpu=cortex-m0
+ASFLAGS = -c -mcpu=$(RADIO_CPU)
 ifeq ($(ENABLE_OVERLAY),1)
 	ASFLAGS += -DENABLE_OVERLAY
 endif
 
 CFLAGS =
 ifeq ($(ENABLE_CLANG),0)
-	CFLAGS += -Oz -Wall -Werror -mcpu=cortex-m0 -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
-	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
-	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c11 -MMD
-	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c99 -MMD
-	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=gnu99 -MMD
-	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=gnu11 -MMD
+	CFLAGS += -Oz -Wall -Werror -mcpu=$(RADIO_CPU) -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
+	#CFLAGS += -Os -Wall -Werror -mcpu=$(RADIO_CPU) -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
+	#CFLAGS += -Os -Wall -Werror -mcpu=$(RADIO_CPU) -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c11 -MMD
+	#CFLAGS += -Os -Wall -Werror -mcpu=$(RADIO_CPU) -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c99 -MMD
+	#CFLAGS += -Os -Wall -Werror -mcpu=$(RADIO_CPU) -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=gnu99 -MMD
+	#CFLAGS += -Os -Wall -Werror -mcpu=$(RADIO_CPU) -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=gnu11 -MMD
 else
 	# Oz needed to make it fit on flash
-	CFLAGS += -Oz -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
+	CFLAGS += -Oz -Wall -Werror -mcpu=$(RADIO_CPU) -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
 endif
 
 ifeq ($(ENABLE_EXPERIMENTAL_CLFAGS),1)
@@ -320,10 +319,12 @@ endif
 #CFLAGS += -Wpadded
 
 # catch any and all warnings
+CFLAGS += -DTR_FEATURE_TELEMETRY=0
 CFLAGS += -Wextra
 #CFLAGS += -Wpedantic
 
 CFLAGS += -DPRINTF_INCLUDE_CONFIG_H
+CFLAGS += -DTR_SPLASH_VERSION=\"$(VERSION_STRING_2)\"
 CFLAGS += -DAUTHOR_STRING=\"$(AUTHOR_STRING)\" -DVERSION_STRING=\"$(VERSION_STRING)\"
 
 ifeq ($(ENABLE_SPECTRUM),1)
@@ -521,7 +522,7 @@ ifeq ($(ENABLE_EXTRA_UART_CMD),1)
 endif
 
 LDFLAGS =
-LDFLAGS += -z noexecstack -mcpu=cortex-m0 -nostartfiles -Wl,-T,firmware.ld -Wl,--gc-sections -Wl,-Map,f4hwn.map
+LDFLAGS += -z noexecstack -mcpu=$(RADIO_CPU) -nostartfiles -Wl,-T,$(RADIO_LINKER) -Wl,--gc-sections -Wl,-Map,f4hwn.map
 
 # Use newlib-nano instead of newlib
 LDFLAGS += --specs=nano.specs
@@ -558,9 +559,9 @@ ifndef MY_PYTHON
 	$(info )
 else
 ifeq ($(ENABLE_FEAT_F4HWN),1)
-	$(MY_PYTHON) fw-pack.py $<.bin $(AUTHOR_STRING_2) $(VERSION_STRING_2) $<.packed.bin
+	$(MY_PYTHON) $(RADIO_PACKER) $<.bin $(AUTHOR_STRING_2) $(VERSION_STRING_2) $<.packed.bin
 else
-	$(MY_PYTHON) fw-pack.py $<.bin $(AUTHOR_STRING) $(VERSION_STRING) $<.packed.bin
+	$(MY_PYTHON) $(RADIO_PACKER) $<.bin $(AUTHOR_STRING) $(VERSION_STRING) $<.packed.bin
 endif
 endif
 
