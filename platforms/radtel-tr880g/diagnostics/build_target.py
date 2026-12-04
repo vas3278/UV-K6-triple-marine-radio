@@ -48,3 +48,22 @@ for off in range(8,512,4):
 manifest={"status":"offline-review-only","origin":hex(origin),"end_exclusive":hex(origin+len(data)),"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"initial_sp":hex(sp),"reset":hex(reset),"hardware_verified":False,"flash_authorized":False}
 (out/"candidate-image.json").write_text(json.dumps(manifest,indent=2)+"\n")
 (out/"NOT-FLASHABLE.txt").write_text("DIAG01 executable candidate and raw bytes for OFFLINE review only. No authorized BIN. Hardware recovery and board-specific flash span remain unverified.\n")
+
+# Explicit experimental transport image, matching the stock 246-block writer.
+# This does not grant hardware qualification or authorize a physical flash.
+image=data+b"\xff"*(end-origin-len(data))
+assert len(image)==246*1024
+assert image[:len(data)]==data
+assert all(v==0xff for v in image[len(data):])
+bench=out/"RT880G-DIAG01-BENCH-FF.bin"
+bench.write_bytes(image)
+assert bench.read_bytes()==image
+bench_manifest=dict(manifest,status="experimental-bench-image",
+    image_bytes=len(image),image_sha256=hashlib.sha256(image).hexdigest(),
+    fill_byte="0xFF",tail_bytes=len(image)-len(data),
+    image_end_exclusive=hex(end),blocks=246)
+(out/"bench-image.json").write_text(json.dumps(bench_manifest,indent=2)+"\n")
+(out/"NOT-FLASHABLE.txt").write_text(
+    "Never flash either ELF or the offline raw file. BENCH-FF.bin is a fixed-size "
+    "experimental application transport image, not a hardware-qualified release. "
+    "Board-specific recovery and erase boundaries remain unverified.\n")
