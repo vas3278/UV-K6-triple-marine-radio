@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "board": "RT-880G revision unknown",
+  "source": {
+    "blob": "c0b43a3599bfde271420ee005abbb55812588759",
+    "version": "G V1.12"
+  },
+  "flash": {
+    "application_origin": "0x08002800",
+    "safe_span": null
+  },
+  "verified_on_board": false,
+  "allow_active_gpio": false,
+  "signals": {
+    "serial_data_out": {
+      "pin": "PA0",
+      "confidence": "instruction",
+      "role": "candidate"
+    },
+    "serial_clock": {
+      "pin": "PA1",
+      "confidence": "instruction",
+      "role": "candidate"
+    },
+    "serial_data_in": {
+      "pin": "PA2",
+      "confidence": "hypothesis"
+    },
+    "serial_select": {
+      "pin": "PF1",
+      "active_low": true,
+      "confidence": "instruction",
+      "device": null
+    },
+    "power_latch": null,
+    "pa_enable": null,
+    "rf_switch": null,
+    "audio_mute": null,
+    "ptt": null,
+    "keyboard": null,
+    "tft": null,
+    "gps": null,
+    "nor": null,
+    "rf1": null,
+    "rf2": null
+  },
+  "gpio_init_file": "gpio-init.json"
+}
