@@ -220,7 +220,14 @@
         "x": 320,
         "y": 240,
         "madctl": "0xA8"
-      }
+      },
+      "cs_candidate": "PA15",
+      "reset_sequence": [
+        "HIGH",
+        "LOW",
+        "HIGH"
+      ],
+      "reset_evidence": "0x08017436..0x08017462"
     },
     "gps": {
       "peripheral": "USART2",
@@ -253,6 +260,20 @@
       "chip_candidate": "Si4732/Si47xx",
       "confidence": "command tables and I2C helper",
       "board_verified": false
+    },
+    "additional_inputs": {
+      "PA10": {
+        "pull": "up",
+        "role": null
+      },
+      "PB6": {
+        "pull": "up",
+        "role": null
+      },
+      "PB4": {
+        "pull": "down",
+        "role": null
+      }
     }
   },
   "gpio_init_file": "gpio-init.json",
