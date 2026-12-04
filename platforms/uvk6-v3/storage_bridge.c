@@ -1,6 +1,6 @@
 #include "storage_bridge.h"
 #include "flash_layout.h"
-#include "triple/cal_store.h"
+#include "../../triple/cal_store.h"
 #include <string.h>
 /* These four physical sectors are explicitly allocated to standalone Triple.
  * A valid record survives irrespective of the redundant ownership tag.
