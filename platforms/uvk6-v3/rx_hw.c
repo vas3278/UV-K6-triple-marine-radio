@@ -5,14 +5,9 @@
 #include "audio.h"
 #include "factory_hw.h"
 #include "dcs.h"
-static TrTelemetryMetrics *metrics;
-static uint32_t last_sample;
-static bool have_sample;
-void tr_v3_rx_metrics_bind(TrTelemetryMetrics *m){metrics=m;have_sample=false;}
-static void add_sat(uint32_t *v,uint32_t n){*v=UINT32_MAX-*v<n?UINT32_MAX:*v+n;}
 static TrMod active_mod;
 static bool rx_config_valid;
-void tr_v3_rx_invalidate(void){AUDIO_AudioPathOff();rx_config_valid=false;have_sample=false;}
+void tr_v3_rx_invalidate(void){AUDIO_AudioPathOff();rx_config_valid=false;}
 static void mute(void *ctx,bool m){(void)ctx;if(m)AUDIO_AudioPathOff();else if(rx_config_valid)AUDIO_AudioPathOn();}
 static void configure_rx(TrMod mod){
  bool am=mod==TR_AM;
@@ -47,8 +42,6 @@ static void configure_rx(TrMod mod){
 
 static bool tune(void *ctx,uint32_t hz,TrMod mod){
  TrScheduler *r=&((TrRuntime*)ctx)->rx;
- uint32_t start=metrics?tr_v3_clock_us(0):0;
- have_sample=false;
  AUDIO_AudioPathOff();
  if(hz<50000000u||hz>600000000u||hz%10u){rx_config_valid=false;return false;}
  configure_rx(mod);
@@ -62,19 +55,12 @@ static bool tune(void *ctx,uint32_t hz,TrMod mod){
  else if(type>=2&&type<=3&&code<104){BK4819_SetCDCSSCodeWord(DCS_GetGolayCodeWord((DCS_CodeType_t)type,code));BK4819_WriteRegister(BK4819_REG_3F,BK4819_REG_3F_CDCSS_FOUND|BK4819_REG_3F_CDCSS_LOST);}
  BK4819_WriteRegister(BK4819_REG_02,0);
 
- if(metrics){metrics->tune_us=tr_v3_clock_us(0)-start;tr_timing_add(&metrics->tr_diag_tune,metrics->tune_us);}
  return true;
 }
 static bool sample(void *ctx,TrProbeSample *p){
  TrScheduler *r=&((TrRuntime*)ctx)->rx;
  TrProbeIO probe;tr_v3_probe_bind(&probe);
  uint32_t t=tr_v3_clock_us(0);
- if(metrics){
-  if(have_sample){uint32_t gap=t-last_sample;tr_timing_add(&metrics->tr_diag_gap,gap);
-   if(gap>1000u)add_sat(&metrics->tr_diag_late,1);
-   if(gap>=2000u)add_sat(&metrics->tr_diag_missed,gap/1000u-1u);}
-  last_sample=t;have_sample=true;
- }
  bool ok=probe.read(probe.ctx,p);
  if(ok && r->slot>=0 && r->slot<3){
   unsigned type=r->tone_type[r->slot];
@@ -98,7 +84,6 @@ static bool sample(void *ctx,TrProbeSample *p){
 
  }
 
- if(metrics){metrics->read_us=tr_v3_clock_us(0)-t;tr_timing_add(&metrics->tr_diag_read,metrics->read_us);}
  return ok;
 }
 static bool carrier(void *ctx,const TrProbeSample *p,uint8_t *strength){(void)ctx;unsigned r=p->rssi;*strength=r>300?100:r<100?0:(r-100)/2;return r>=100;}
