@@ -10,3 +10,6 @@ Stock G V1.12 blob c0b43a3599bfde271420ee005abbb55812588759.
 UI portrait 240x320, stock controller window 320x240, MADCTL A8 has MV=1. Existing portrait geometry test retained. No runtime driver yet.
 ## Next
 Find callers of 0801EF1C and row GPIO writes; map scan code to key action dispatch. Identify PTT by transition handler and TX arbitration. Trace power-off and audio mute separately. No GPIO writes on board permitted.
+
+## Update
+Outputs recovered: PB10, PB2, PB1, PB0 in scan-index order; see PROTOTYPES-RU.md. Decoder found at 080126A4. Physical key names unverified.

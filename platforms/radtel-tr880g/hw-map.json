@@ -43,16 +43,41 @@
       "board_verified": false
     },
     "keyboard": {
-      "confidence": "static candidate input scan",
+      "confidence": "static scan and prototype algorithm match",
       "scan": "0x0801EF1C",
+      "advance": "0x0801F01C",
+      "decode": "0x080126A4",
       "inputs": [
         "PC10",
         "PC11",
         "PC12",
         "PD2"
       ],
+      "outputs": [
+        "PB10",
+        "PB2",
+        "PB1",
+        "PB0"
+      ],
+      "active_low": true,
       "board_verified": false,
-      "role": "four input groups packed into 16-bit mask; key mapping and scan caller unresolved"
+      "scan_mask_to_code": {
+        "1000": 10,
+        "2000": 13,
+        "0001": 1,
+        "0010": 2,
+        "0100": 3,
+        "0002": 4,
+        "0020": 5,
+        "0200": 6,
+        "0004": 7,
+        "0040": 8,
+        "0400": 9,
+        "0008": 14,
+        "0080": 0,
+        "0800": 15
+      },
+      "note": "partial decoder; codes not physical labels; 0001 returns existing r0=1"
     },
     "tft": {
       "peripheral": "SPI3",
