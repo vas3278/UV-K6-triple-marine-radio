@@ -143,6 +143,8 @@ jobs:
           /tmp/rt880-bsp-startup
           cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/bsp_clock.c platforms/radtel-tr880g/diagnostics/bsp_mmio.c platforms/radtel-tr880g/diagnostics/test_bsp_clock.c -o /tmp/rt880-bsp-clock
           /tmp/rt880-bsp-clock
+          cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/bsp_rf.c platforms/radtel-tr880g/diagnostics/bsp_mmio.c platforms/radtel-tr880g/diagnostics/test_bsp_rf.c -o /tmp/rt880-bsp-rf
+          /tmp/rt880-bsp-rf
 
       - name: RT880G candidate TFT geometry tests
         run: python3 platforms/radtel-tr880g/ui-layout.py

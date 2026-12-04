@@ -1,0 +1,17 @@
+#include "bsp_rf.h"
+#include <assert.h>
+#include <stdio.h>
+typedef struct {uint32_t g[6][12],crm[64],word;unsigned bits,selected,reads,delays;uint16_t reply;} fixture;
+static unsigned port(uint32_t a){return (a-0x40020000u)/0x400u;}
+static uint32_t rd(void *c,uint32_t a){fixture *f=c;if(a>=0x40023800u)return f->crm[(a-0x40023800u)/4];unsigned p=port(a),o=(a-0x40020000u)%0x400u;assert(p<6&&o<48);if(p==2&&o==0x10&&f->selected){unsigned bit=f->selected==1?9:6;assert(f->reads<16);return ((f->reply>>(15-f->reads++))&1u)<<bit;}return f->g[p][o/4];}
+static void wr(void *c,uint32_t a,uint32_t v){fixture *f=c;if(a>=0x40023800u){f->crm[(a-0x40023800u)/4]=v;return;}unsigned p=port(a),o=(a-0x40020000u)%0x400u;assert(p<6&&o<48);if(o==0x18||o==0x28){if(o==0x18)f->g[p][5]|=v;else f->g[p][5]&=~v;
+ unsigned sel=p==0&&(v&0x100)?1:p==2&&(v&0x80)?2:0;
+ if(sel){if(o==0x28){f->selected=sel;f->bits=0;f->word=0;f->reads=0;}else f->selected=0;}
+ if(o==0x18&&((f->selected==1&&p==5&&(v&0x40))||(f->selected==2&&p==2&&(v&0x100)))){unsigned bit=f->selected==1?9:6;if((f->g[2][0]>>(2*bit)&3u)==1){f->word=(f->word<<1)|((f->g[2][5]>>bit)&1u);f->bits++;}}
+ }else f->g[p][o/4]=v;}
+static void delay(void *c,unsigned us){fixture *f=c;assert(us>=3);f->delays++;}
+int main(void){fixture f={0};bsp_mmio m={&f,rd,wr};bsp_rf r;assert(bsp_rf_prepare(&r,&m,delay)<0);
+ assert(!bsp_mmio_low(&m,0,0x10));assert(!bsp_mmio_low(&m,1,0x800));assert(!bsp_mmio_low(&m,2,0x8030));assert(!bsp_mmio_low(&m,5,0x100));assert(!bsp_rf_prepare(&r,&m,delay));
+ assert(bsp_rf_off_write(&r,0,0x30,1)<0);assert(!bsp_rf_off_write(&r,0,0x36,0x7f));assert(f.bits==24&&f.word==0x36007f&&!f.selected);
+ f.reply=0xa55a;uint16_t v=0;assert(!bsp_rf_read(&r,1,0x33,&v));assert(v==0xa55a&&f.word==0xb3&&f.bits==8&&f.reads==16&&!f.selected);puts("PASS: A/B bus framing, read direction, low interlock, restricted shutdown writes");
+}
