@@ -68,6 +68,57 @@
  str r2,[r0,#4]
 .endm
 
+/* Stackless, fixed shutdown frames only; external LOW already verified.
+ * No register reads, no frequency/power configuration. */
+.macro rf_pin port, bit, high
+ change (\port+4),(1<<\bit),0
+ change (\port+12),(3<<(2*\bit)),0
+ change (\port+8),(3<<(2*\bit)),(2<<(2*\bit))
+ ldr r0, =\port
+ movw r1,#(1<<\bit)
+ .if \high
+ str r1,[r0,#0x18]
+ .else
+ str r1,[r0,#0x28]
+ .endif
+ change \port,(3<<(2*\bit)),(1<<(2*\bit))
+.endm
+.macro rf_wait
+ movw r3,#1000
+.Lrfwait\@:
+ subs r3,#1
+ bne .Lrfwait\@
+.endm
+.macro rf_frame cs, cm, ck, km, data, dm, frame
+ ldr r4, =\cs
+ ldr r5, =\ck
+ ldr r6, =\data
+ movw r7,#\cm
+ movw r8,#\km
+ movw r9,#\dm
+ ldr r10, =(\frame<<8)
+ movw r11,#24
+ str r7,[r4,#0x18]
+ str r8,[r5,#0x28]
+ rf_wait
+ str r7,[r4,#0x28]
+.Lrfbit\@:
+ str r8,[r5,#0x28]
+ lsls r10,r10,#1
+ ite cs
+ strcs r9,[r6,#0x18]
+ strcc r9,[r6,#0x28]
+ rf_wait
+ str r8,[r5,#0x18]
+ rf_wait
+ subs r11,#1
+ bne .Lrfbit\@
+ str r7,[r4,#0x18]
+ rf_wait
+ str r8,[r5,#0x28]
+ str r9,[r6,#0x28]
+.endm
+
 .section .vectors,"a",%progbits
 .balign 512
 .word _stack_top
@@ -82,10 +133,10 @@ Reset_Handler:
  cpsid i
  mrs r0, ipsr
  cmp r0,#0
- bne Fault_Handler
+ bne .Lterminal
  mrs r0, control
  tst r0, #3
- bne Fault_Handler
+ bne .Lterminal
  ldr r0, =_stack_top
  msr msp, r0
  ldr r0, =0xe000ed08
@@ -153,6 +204,9 @@ Reset_Handler:
  bl Early_Low
  cmp r0,#0
  bne Fault_Handler
+ bl Early_RF_Off
+ cmp r0,#0
+ bne Fault_Handler
  /* RAM initialization. */
  ldr r0, =_sidata
  ldr r1, =_sdata
@@ -189,6 +243,7 @@ Fault_Handler:
  bl Early_Low
  cmp r0,#0
  bne .Lterminal
+ bl Early_RF_Off
  bl Early_Fault_UART
 .Lterminal:
  b .Lterminal
@@ -328,5 +383,57 @@ Early_Fault_UART:
  uart_mark 13
  uart_mark 10
 .Luart_done:
+ bx lr
+.ltorg
+
+.section .text.Early_RF_Off,"ax",%progbits
+.global Early_RF_Off
+.thumb_func
+Early_RF_Off:
+ /* Private ABI: clobbers r0-r11; called only from reset/fault ASM.
+    Check all bus locks before taking ownership. */
+ ldr r0, =0x4002001c
+ ldr r1,[r0]
+ tst r1,#0x10000
+ beq 1f
+ tst r1,#0x100
+ bne .Lrfbad
+1:
+ ldr r0, =0x4002081c
+ ldr r1,[r0]
+ tst r1,#0x10000
+ beq 2f
+ tst r1,#0x3c0
+ bne .Lrfbad
+2:
+ ldr r0, =0x4002141c
+ ldr r1,[r0]
+ tst r1,#0x10000
+ beq 3f
+ tst r1,#0x40
+ bne .Lrfbad
+3:
+ /* Release both bidirectional data pins, deassert CS before clock/data. */
+ change 0x40020800,0xc3000,0
+ rf_pin 0x40020000,8,1
+ rf_pin 0x40020800,7,1
+ rf_pin 0x40021400,6,0
+ rf_pin 0x40020800,8,0
+ rf_pin 0x40020800,9,0
+ rf_pin 0x40020800,6,0
+ dsb
+ rf_frame 0x40020000,0x100,0x40021400,0x40,0x40020800,0x200,0x330000
+ rf_frame 0x40020000,0x100,0x40021400,0x40,0x40020800,0x200,0x36007f
+ rf_frame 0x40020000,0x100,0x40021400,0x40,0x40020800,0x200,0x300000
+ rf_frame 0x40020000,0x100,0x40021400,0x40,0x40020800,0x200,0x371d00
+ rf_frame 0x40020800,0x80,0x40020800,0x100,0x40020800,0x40,0x330000
+ rf_frame 0x40020800,0x80,0x40020800,0x100,0x40020800,0x40,0x36007f
+ rf_frame 0x40020800,0x80,0x40020800,0x100,0x40020800,0x40,0x300000
+ rf_frame 0x40020800,0x80,0x40020800,0x100,0x40020800,0x40,0x371d00
+ dsb
+ movs r0,#0
+ bx lr
+.Lrfbad:
+ movs r0,#1
  bx lr
 .ltorg

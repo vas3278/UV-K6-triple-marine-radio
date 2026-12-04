@@ -31,3 +31,20 @@ with (out/"candidate-disassembly.txt").open("w") as f:
 with (out/"candidate-size.log").open("w") as f:
     subprocess.run(["arm-none-eabi-size","-A",active],check=True,stdout=f)
 (out/"NOT-FLASHABLE.txt").write_text("Inert ELF and executable REVIEW candidate ELF. Do not program either. No BIN/HEX export. Early RF shutdown, exception handling, early UART, loader recovery and board verification pending.\n")
+
+# Produce a strictly offline candidate image for byte/layout review, not a release.
+import hashlib, json, struct
+raw=out/"DIAG01-OFFLINE-REVIEW.raw"
+run("arm-none-eabi-objcopy","-O","binary","--gap-fill=0xff",active,raw)
+data=raw.read_bytes()
+origin,end=0x08002800,0x08040000
+assert 512<len(data)<=end-origin
+sp,reset=struct.unpack_from("<II",data)
+assert sp==0x2000c000 and sp%8==0
+assert reset&1 and origin+512<=(reset&~1)<origin+len(data)
+for off in range(8,512,4):
+    v=struct.unpack_from("<I",data,off)[0]
+    assert v&1 and origin+512<=(v&~1)<origin+len(data)
+manifest={"status":"offline-review-only","origin":hex(origin),"end_exclusive":hex(origin+len(data)),"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"initial_sp":hex(sp),"reset":hex(reset),"hardware_verified":False,"flash_authorized":False}
+(out/"candidate-image.json").write_text(json.dumps(manifest,indent=2)+"\n")
+(out/"NOT-FLASHABLE.txt").write_text("DIAG01 executable candidate and raw bytes for OFFLINE review only. No authorized BIN. Hardware recovery and board-specific flash span remain unverified.\n")
