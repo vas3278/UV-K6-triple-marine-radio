@@ -2,6 +2,7 @@
 #include "triple/runtime.h"
 #include "triple/lcd_dirty.h"
 #include "triple/rx_store.h"
+#include "triple/cal_store.h"
 #include "triple/user_store.h"
 #include "driver/eeprom.h"
 #include "triple/integration.h"
@@ -33,6 +34,35 @@ static TrProbeIO probe;
  * Explicit save only: long EXIT while outside menu/edit. */
 #define RX_STORE_A 0x0000u
 #define RX_STORE_B 0x0040u
+/* Within former stock channel space, outside both Triple user banks. */
+#define CAL_A 0x06A0u
+#define CAL_B 0x1570u
+_Static_assert(TR_USER_BANK_A+TR_USER_BANK_SIZE<=CAL_A && CAL_A+64u<=TR_USER_BANK_B,"cal A overlap");
+_Static_assert(TR_USER_BANK_B+TR_USER_BANK_SIZE<=CAL_B && CAL_B+64u<=0x1BD0u,"cal B overlap");
+static uint32_t cal_seq;
+static unsigned cal_bank;
+static TrSqlCal cal_saved;
+static void cal_load(void){
+ uint8_t b[64];bool valid=false;
+ for(unsigned i=0;i<2;i++){
+  EEPROM_ReadBuffer(i?CAL_B:CAL_A,b,64);
+  TrSqlCal c;
+  if(tr_cal_decode(b,&c)&&(!valid||(int32_t)(tr_store_get(b+4,4)-cal_seq)>0)){
+   gTriple.sql_cal=c;cal_seq=tr_store_get(b+4,4);cal_bank=i;valid=true;
+  }
+ }
+ cal_saved=gTriple.sql_cal;
+}
+static bool cal_save(void){
+ if(!memcmp(&cal_saved,&gTriple.sql_cal,sizeof cal_saved))return true;
+ uint8_t b[64],check[64],invalid[8]={0};unsigned bank=cal_bank^1u;uint16_t a=bank?CAL_B:CAL_A;
+ tr_cal_encode(b,&gTriple.sql_cal,cal_seq+1u);
+ EEPROM_WriteBuffer(a,invalid);
+ for(unsigned i=8;i<64;i+=8)EEPROM_WriteBuffer(a+i,b+i);
+ EEPROM_WriteBuffer(a,b);EEPROM_ReadBuffer(a,check,64);
+ if(memcmp(b,check,64))return false;
+ cal_bank=bank;cal_seq++;cal_saved=gTriple.sql_cal;return true;
+}
 static uint32_t store_seq;
 static unsigned store_bank;
 static uint32_t user_seq;
@@ -79,7 +109,7 @@ static bool store_save(void){
  for(unsigned i=0;i<64;i+=8)EEPROM_WriteBuffer(addr+i,b+i);
  EEPROM_ReadBuffer(addr,check,64);
  if(memcmp(b,check,64))return false;
- store_bank=bank;store_seq++;return true;
+ store_bank=bank;store_seq++;return cal_save();
 }
 /* Keep the demodulator running while the external speaker path is muted.
  * The software detector owns audio gating; hardware SQL uses base SQL=0. */
@@ -230,30 +260,30 @@ static void tx_stop(void *ctx){
 }
 static TrKey keymap(KEY_Code_t k){if(k<=KEY_9)return (TrKey)k;switch(k){case KEY_MENU:return KM;case KEY_UP:return KUP;case KEY_DOWN:return KDOWN;case KEY_EXIT:return KEXIT;case KEY_STAR:return KSTAR;case KEY_F:return KF;default:return KNONE;}}
 _Noreturn void TRIPLE_Run(void){
- TRIPLE_InitOnce();tr_mic_configure(&gTriple,4,4);store_load();user_load();tr_runtime_init(&runtime);runtime.tx.tone=tx_tone;tr_probe_hw_init(&hw,&probe);
+ TRIPLE_InitOnce();tr_mic_configure(&gTriple,4,4);store_load();cal_load();user_load();tr_runtime_init(&runtime);runtime.tx.tone=tx_tone;tr_probe_hw_init(&hw,&probe);
  mute(0,true);BK4819_SetupPowerAmplifier(0,0);BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE,false);BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE,true);
  tr_splash_split(gStatusLine,gFrameBuffer);ST7565_BlitStatusLine();for(unsigned p=0;p<7;p++)ST7565_BlitLine(p);
  BACKLIGHT_SetBrightness(10);
  uint32_t splash_start=probe.clock_us(probe.ctx);while((uint32_t)(probe.clock_us(probe.ctx)-splash_start)<1500000u){}
  const TrTxIO tx_io={&gTriple,tx_start,tx_active,tx_stop};
  uint32_t battery_ms=0;unsigned battery_index=0;
- const TrRxIO io={mute,tune,sample,0,carrier};uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool light_manual=false;uint32_t light_since=0,light_manual_since=0;TrLcdDirty lcd={0};static uint8_t old_status[128],old_frame[7][128];uint8_t saved[64],pending[64],current[64];uint32_t dirty_since=0;tr_store_payload(saved,&gTriple,0);memcpy(pending,saved,64);
+ const TrRxIO io={mute,tune,sample,0,carrier};uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool light_manual=false;uint32_t light_since=0,light_manual_since=0;TrLcdDirty lcd={0};static uint8_t old_status[128],old_frame[7][128];uint8_t saved[TR_SETTINGS_SNAPSHOT_SIZE],pending[TR_SETTINGS_SNAPSHOT_SIZE],current[TR_SETTINGS_SNAPSHOT_SIZE];uint32_t dirty_since=0;tr_settings_snapshot(saved,&gTriple);memcpy(pending,saved,sizeof saved);
  for(;;){uint32_t us=probe.clock_us(probe.ctx);uint32_t delta=us-last;last=us;ms+=delta/1000;rem+=delta%1000;ms+=rem/1000;rem%=1000;
  if(us-keys>=5000u){keys=us;TrKey k=keymap(KEYBOARD_PollTriple(&raw));if(k!=candidate){candidate=k;key_since=ms;}else if(ms-key_since>=20u)key=candidate;}
  uint32_t t=probe.clock_us(probe.ctx);
  if(ms-battery_ms>=125u){battery_ms=ms;BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[battery_index++%4],&gBatteryCurrent);BATTERY_GetReadings(false);}
  bool editing_before=runtime.keys.station_control||runtime.keys.edit;TrKey held_before=runtime.keys.held;bool fired_before=runtime.keys.fired;uint32_t repeat_before=runtime.keys.repeat;
  TrEvent ev=tr_runtime_tick_tx(&runtime,&gTriple,&io,&tx_io,t,ms,key,raw,tx_inhibit());
- if(ev==EV_SAVE){mute(0,true);tx_stop(0);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);tr_store_payload(current,&gTriple,0);runtime.notice=(user_save()&&(!memcmp(saved,current,64)||store_save()))?1:2;runtime.notice_since=ms;}
+ if(ev==EV_SAVE){mute(0,true);tx_stop(0);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);tr_settings_snapshot(current,&gTriple);runtime.notice=(user_save()&&(!memcmp(saved,current,sizeof saved)||store_save()))?1:2;runtime.notice_since=ms;}
  /* Persistent fields change through key actions (including release/repeat),
   * or selected VRS during diagnostic TX. No serialization in idle polling. */
  if(!runtime.keys.station_control&&!runtime.keys.edit&&(editing_before||held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u))){
-  tr_store_payload(current,&gTriple,0);
-  if(memcmp(current,pending,64)){memcpy(pending,current,64);dirty_since=ms;}
-  if(ev==EV_SAVE && runtime.notice==1)memcpy(saved,current,64);
+  tr_settings_snapshot(current,&gTriple);
+  if(memcmp(current,pending,sizeof pending)){memcpy(pending,current,sizeof pending);dirty_since=ms;}
+  if(ev==EV_SAVE && runtime.notice==1)memcpy(saved,current,sizeof saved);
  }
- if(!runtime.keys.station_control&&!runtime.keys.edit&&memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&raw==0u&&key==KNONE&&!tx_on&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
-  if(store_save())memcpy(saved,pending,64);else dirty_since=ms;
+ if(!runtime.keys.station_control&&!runtime.keys.edit&&memcmp(saved,pending,sizeof saved)&&ms-dirty_since>=3000u&&raw==0u&&key==KNONE&&!tx_on&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
+  if(store_save())memcpy(saved,pending,sizeof saved);else dirty_since=ms;
  }
  led_tick(ms);
  /* Independent backlight timers, wrapping monotonic milliseconds. */

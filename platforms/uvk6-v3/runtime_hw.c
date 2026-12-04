@@ -3,6 +3,7 @@
 #include "triple/loop.h"
 #include "triple/lcd_dirty.h"
 #include "triple/rx_store.h"
+#include "triple/cal_store.h"
 #include "ui.h"
 #include "probe_hw.h"
 #include "rx_hw.h"
@@ -62,8 +63,8 @@ _Noreturn void tr_v3_run(void){
  bool save_failed=false;
  if(storage_ok){bool repaired=tr_v3_storage_recover(&storage,&gTriple);if(!repaired){runtime.notice=2;runtime.notice_since=0;}}
  else {runtime.notice=2;runtime.notice_since=0;}
- uint8_t saved[64],pending[64],current[64];uint32_t dirty_since=0;
- tr_store_payload(saved,&gTriple,0);memcpy(pending,saved,sizeof saved);
+ uint8_t saved[TR_SETTINGS_SNAPSHOT_SIZE],pending[TR_SETTINGS_SNAPSHOT_SIZE],current[TR_SETTINGS_SNAPSHOT_SIZE];uint32_t dirty_since=0;
+ tr_settings_snapshot(saved,&gTriple);memcpy(pending,saved,sizeof saved);
  tr_splash_split(gStatusLine,gFrameBuffer);for(unsigned p=0;p<8;p++)platform.display_page(0,p,p?gFrameBuffer[p-1]:gStatusLine);
  uint32_t splash_start=platform.clock_us(0);while((uint32_t)(platform.clock_us(0)-splash_start)<1500000u)platform.backlight(0,10);
  TrLoop loop;tr_loop_init(&loop,platform.clock_us(0));
@@ -80,19 +81,19 @@ _Noreturn void tr_v3_run(void){
    platform.rx.mute(platform.rx.ctx,true);tr_v3_rx_invalidate();
    platform.tx.stop(platform.tx.ctx);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;
    tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);
-   tr_store_payload(current,&gTriple,0);
-   bool ok=storage_ok&&tr_v3_storage_save(&storage,&gTriple,true)&&(!memcmp(saved,current,64)||tr_v3_storage_save(&storage,&gTriple,false));
+   tr_settings_snapshot(current,&gTriple);
+   bool ok=storage_ok&&tr_v3_storage_save(&storage,&gTriple,true)&&(!memcmp(saved,current,sizeof saved)||tr_v3_storage_save(&storage,&gTriple,false));
    runtime.notice=ok?1:2;runtime.notice_since=ms;save_failed=!ok;
-   if(ok){memcpy(saved,current,64);memcpy(pending,current,64);}
+   if(ok){memcpy(saved,current,sizeof saved);memcpy(pending,current,sizeof pending);}
   }
   if(!runtime.keys.station_control&&!runtime.keys.edit&&(editing_before||held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u))){
-   tr_store_payload(current,&gTriple,0);
-   if(memcmp(current,pending,64)){memcpy(pending,current,64);dirty_since=ms;save_failed=false;}
+   tr_settings_snapshot(current,&gTriple);
+   if(memcmp(current,pending,sizeof pending)){memcpy(pending,current,sizeof pending);dirty_since=ms;save_failed=false;}
   }
   /* Commit settings only with no PTT, in an idle RF window. No repeated
    * writes to unchanged payload and no erase/program during TX. */
-  if(storage_ok&&!save_failed&&!runtime.keys.station_control&&!runtime.keys.edit&&!runtime.keys.menu&&!runtime.keys.channel_open&&!runtime.keys.channel_list&&memcmp(saved,pending,64)&&ms-dirty_since>=3000u&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
-   if(tr_v3_storage_save(&storage,&gTriple,false))memcpy(saved,pending,64);
+  if(storage_ok&&!save_failed&&!runtime.keys.station_control&&!runtime.keys.edit&&!runtime.keys.menu&&!runtime.keys.channel_open&&!runtime.keys.channel_list&&memcmp(saved,pending,sizeof saved)&&ms-dirty_since>=3000u&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
+   if(tr_v3_storage_save(&storage,&gTriple,false))memcpy(saved,pending,sizeof saved);
    else{save_failed=true;runtime.notice=2;runtime.notice_since=ms;}
   }
   bool tx=platform.tx.active(platform.tx.ctx);
