@@ -12,5 +12,6 @@ typedef struct {
  int (*rf_write)(void *,unsigned,uint8_t,uint16_t);
 } bsp_io;
 bsp_result bsp_guard(const bsp_identity *);
+bsp_result bsp_rf_verify_off(const bsp_io *);
 bsp_result bsp_quiesce(const bsp_identity *,const bsp_io *);
 #endif

@@ -14,10 +14,15 @@ bsp_result bsp_quiesce(const bsp_identity *i,const bsp_io *io){
  static const uint16_t masks[]={0x8030,0x0800,0x0100,0x0010};
  for(unsigned j=0;j<4;j++)if(io->low_outputs(io->ctx,ports[j],masks[j]))return BSP_IO;
  for(unsigned j=0;j<4;j++)if(io->check_low(io->ctx,ports[j],masks[j]))return BSP_IO;
+ return bsp_rf_verify_off(io);
+}
+bsp_result bsp_rf_verify_off(const bsp_io *io){
+ if(!io||!io->rf_read||!io->rf_write)return BSP_IO;
  for(unsigned bus=0;bus<2;bus++){
   static const uint8_t regs[]={0x33,0x36,0x30,0x37};
   uint16_t v,values[]={0,0x007f,0,0x1d00};
   if(io->rf_read(io->ctx,bus,0x33,&v))return BSP_RF;
+  if(v==0xffffu)return BSP_RF;
   values[0]=v&(bus?0xffe0u:0xffc0u);
   for(unsigned j=0;j<4;j++){
    if(io->rf_write(io->ctx,bus,regs[j],values[j])||io->rf_read(io->ctx,bus,regs[j],&v))return BSP_RF;
