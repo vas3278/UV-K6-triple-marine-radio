@@ -133,6 +133,8 @@ jobs:
           /tmp/rt880-diag-app
           cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/diag_tft.c platforms/radtel-tr880g/diagnostics/test_tft.c -o /tmp/rt880-diag-tft
           /tmp/rt880-diag-tft
+          cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/bsp_guard.c platforms/radtel-tr880g/diagnostics/test_bsp_guard.c -o /tmp/rt880-bsp-guard
+          /tmp/rt880-bsp-guard
 
       - name: RT880G candidate TFT geometry tests
         run: python3 platforms/radtel-tr880g/ui-layout.py
