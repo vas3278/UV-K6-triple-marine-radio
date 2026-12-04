@@ -50,3 +50,6 @@ python3 stock_hw_scan.py RT880G-V1_12.HEX — checksum, вектора, адре
 
 ## RF bus identification
 [BK4819 A/B evidence](BK4819-HW-RU.md). Separate GPIO buses; roles unverified.
+
+## Сравнение G/non-G
+[STOCK-COMPARE-RU.md](STOCK-COMPARE-RU.md): два байта различий; третья шина — кандидат C-BUS APRS modem, не подтверждено на плате.

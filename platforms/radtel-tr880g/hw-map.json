@@ -73,5 +73,26 @@
       "read_flag": 128
     },
     "active_driver_allowed": false
+  },
+  "stock_compare": {
+    "non_g_blob": "6ee519b438947f78885b7ae41f903ada6b951368",
+    "g_blob": "c0b43a3599bfde271420ee005abbb55812588759",
+    "bytes": 175384,
+    "differences": [
+      "0x0802AF3A",
+      "0x0802D479"
+    ]
+  },
+  "modem_candidate": {
+    "chip_family": "CMX867-compatible C-BUS",
+    "confidence": "register fingerprint hypothesis",
+    "pins": {
+      "clock": "PA1",
+      "command": "PA0",
+      "reply": "PA2",
+      "cs": "PF1"
+    },
+    "board_verified": false,
+    "active_driver_allowed": false
   }
 }
