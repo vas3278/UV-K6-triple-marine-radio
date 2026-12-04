@@ -67,7 +67,7 @@ bool tr_v3_storage_save(TrV3Storage *b,TrState *s,bool users){
   uint8_t rec[64];tr_store_encode(rec,s,b->store.store_seq+1u);
   if(!program_span(b,a+8,rec+8,56))return false;
   /* Calibration committed before settings magic; both share the generation. */
-  tr_cal_encode(rec,&s->sql_cal,b->store.store_seq+1u);
+  tr_cal_state_encode(rec,s,b->store.store_seq+1u);
   if(!program_span(b,a+64,rec,64))return false;
   tr_store_encode(rec,s,b->store.store_seq+1u);
   if(!program(b,a,rec,8))return false;
@@ -88,7 +88,7 @@ bool tr_v3_storage_recover(TrV3Storage *b,TrState *s){
  tr_storage_store_load(&b->store,s);
  if(valid&3u){
   rd(b,bases[b->store.store_bank]+64u,rec,64);
-  if(tr_store_get(rec+4,4)==b->store.store_seq)(void)tr_cal_decode(rec,&s->sql_cal);
+  if(tr_store_get(rec+4,4)==b->store.store_seq)(void)tr_cal_state_decode(rec,s);
  }
  for(unsigned i=0;i<2;i++)if(tr_storage_user_check(&b->store,i,hdr))valid|=4u<<i;
  tr_storage_user_load(&b->store,s);

@@ -41,27 +41,26 @@ _Static_assert(TR_USER_BANK_A+TR_USER_BANK_SIZE<=CAL_A && CAL_A+64u<=TR_USER_BAN
 _Static_assert(TR_USER_BANK_B+TR_USER_BANK_SIZE<=CAL_B && CAL_B+64u<=0x1BD0u,"cal B overlap");
 static uint32_t cal_seq;
 static unsigned cal_bank;
-static TrSqlCal cal_saved;
+static TrSqlCal cal_saved;static TrRssiCal rssi_saved[3];
 static void cal_load(void){
  uint8_t b[64];bool valid=false;
  for(unsigned i=0;i<2;i++){
   EEPROM_ReadBuffer(i?CAL_B:CAL_A,b,64);
-  TrSqlCal c;
-  if(tr_cal_decode(b,&c)&&(!valid||(int32_t)(tr_store_get(b+4,4)-cal_seq)>0)){
-   gTriple.sql_cal=c;cal_seq=tr_store_get(b+4,4);cal_bank=i;valid=true;
+  if((!valid||(int32_t)(tr_store_get(b+4,4)-cal_seq)>0)&&tr_cal_state_decode(b,&gTriple)){
+   cal_seq=tr_store_get(b+4,4);cal_bank=i;valid=true;
   }
  }
- cal_saved=gTriple.sql_cal;
+ cal_saved=gTriple.sql_cal;memcpy(rssi_saved,gTriple.rssi_cal,sizeof rssi_saved);
 }
 static bool cal_save(void){
- if(!memcmp(&cal_saved,&gTriple.sql_cal,sizeof cal_saved))return true;
+ if(!memcmp(&cal_saved,&gTriple.sql_cal,sizeof cal_saved)&&!memcmp(rssi_saved,gTriple.rssi_cal,sizeof rssi_saved))return true;
  uint8_t b[64],check[64],invalid[8]={0};unsigned bank=cal_bank^1u;uint16_t a=bank?CAL_B:CAL_A;
- tr_cal_encode(b,&gTriple.sql_cal,cal_seq+1u);
+ tr_cal_state_encode(b,&gTriple,cal_seq+1u);
  EEPROM_WriteBuffer(a,invalid);
  for(unsigned i=8;i<64;i+=8)EEPROM_WriteBuffer(a+i,b+i);
  EEPROM_WriteBuffer(a,b);EEPROM_ReadBuffer(a,check,64);
  if(memcmp(b,check,64))return false;
- cal_bank=bank;cal_seq++;cal_saved=gTriple.sql_cal;return true;
+ cal_bank=bank;cal_seq++;cal_saved=gTriple.sql_cal;memcpy(rssi_saved,gTriple.rssi_cal,sizeof rssi_saved);return true;
 }
 static uint32_t store_seq;
 static unsigned store_bank;
