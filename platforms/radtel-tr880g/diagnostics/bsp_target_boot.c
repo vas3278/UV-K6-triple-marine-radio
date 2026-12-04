@@ -24,6 +24,15 @@ static int uart(void *c,bsp_uart *u,const bsp_clock_profile *p){(void)c;return b
 int bsp_target_boot(void){
  const bsp_boot_ops ops={0,cpu,low,clocks,rf_bus,off,uart};
  int e=bsp_boot_run(&boot,&ops);
+ if(e && boot.stage>=BOOT_RF_BUS && boot.clock.apb2==48000000u){
+  /* Best effort: export retained failure journal, not an RF-ready signal. */
+  if(!bsp_uart6_init(&boot.uart,&bsp_target_mmio,boot.clock.apb2,115200)){
+   for(unsigned i=0;i<1000000u && boot.app.log.used;i++){
+    bsp_uart6_drain(&boot.uart,&boot.app.log,128);
+   }
+   for(unsigned i=0;i<100000u;i++)if(bsp_target_mmio.read(bsp_target_mmio.ctx,0x40011400u)&0x40u)break;
+  }
+ }
  if(!e){
   char buf[192];int n=snprintf(buf,sizeof buf,"{\"event\":\"target_identity\",\"pid\":%lu,\"series\":%lu,\"flash_kib\":%lu,\"core_hz_nominal\":%lu}",(unsigned long)boot.identity.pid,(unsigned long)boot.identity.series,(unsigned long)boot.identity.flash_kib,(unsigned long)boot.clock.core);
   if(n>0&&(size_t)n<sizeof buf)diag_log_push(&boot.app.log,buf,(size_t)n);
