@@ -47,3 +47,6 @@ python3 stock_hw_scan.py RT880G-V1_12.HEX — checksum, вектора, адре
 
 ## Дополнение
 [GPIO init](GPIO-INIT-RU.md), [машиночитаемые выводы](gpio-init.json). Статический анализ, без разрешения управления аппаратурой.
+
+## RF bus identification
+[BK4819 A/B evidence](BK4819-HW-RU.md). Separate GPIO buses; roles unverified.

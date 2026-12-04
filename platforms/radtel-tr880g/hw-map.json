@@ -44,5 +44,34 @@
     "rf1": null,
     "rf2": null
   },
-  "gpio_init_file": "gpio-init.json"
+  "gpio_init_file": "gpio-init.json",
+  "bk4819": {
+    "confidence": "static instruction and register fingerprint",
+    "board_verified": false,
+    "buses": {
+      "A": {
+        "scn": "PA8",
+        "scl": "PF6",
+        "sda": "PC9",
+        "read": "0x0801DADC",
+        "write": "0x0801DB1C",
+        "role": null
+      },
+      "B": {
+        "scn": "PC7",
+        "scl": "PC8",
+        "sda": "PC6",
+        "read": "0x0801DB54",
+        "write": "0x0801DB90",
+        "role": null
+      }
+    },
+    "format": {
+      "command_bits": 8,
+      "data_bits": 16,
+      "msb_first": true,
+      "read_flag": 128
+    },
+    "active_driver_allowed": false
+  }
 }
