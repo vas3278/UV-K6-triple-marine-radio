@@ -53,3 +53,6 @@ python3 stock_hw_scan.py RT880G-V1_12.HEX — checksum, вектора, адре
 
 ## Сравнение G/non-G
 [STOCK-COMPARE-RU.md](STOCK-COMPARE-RU.md): два байта различий; третья шина — кандидат C-BUS APRS modem, не подтверждено на плате.
+
+## GPS, TFT, HF
+[PERIPHERALS-RU.md](PERIPHERALS-RU.md): USART2 NMEA, SPI3 TFT logical 320x240, I2C1 HF candidate, SPI2 NOR candidate.

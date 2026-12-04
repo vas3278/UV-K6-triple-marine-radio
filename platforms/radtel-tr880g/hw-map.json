@@ -38,11 +38,54 @@
     "audio_mute": null,
     "ptt": null,
     "keyboard": null,
-    "tft": null,
-    "gps": null,
-    "nor": null,
+    "tft": {
+      "peripheral": "SPI3",
+      "base": "0x40003C00",
+      "clock": "PB3",
+      "mosi": "PB5",
+      "cs": null,
+      "dc": "PC13",
+      "reset": null,
+      "controller_candidate": "ST7789 family",
+      "width": 320,
+      "height": 240,
+      "geometry_confidence": "address window; orientation/offset unverified",
+      "confidence": "static DCS evidence",
+      "board_verified": false,
+      "reset_candidate": "PC14"
+    },
+    "gps": {
+      "peripheral": "USART2",
+      "base": "0x40004400",
+      "parser": "0x080233A0",
+      "protocol": "NMEA RMC/GGA/TXT",
+      "rx_pin": null,
+      "tx_pin": null,
+      "power_pin": null,
+      "confidence": "static parser evidence",
+      "board_verified": false
+    },
+    "nor": {
+      "peripheral_candidate": "SPI2",
+      "clock": "PB13",
+      "miso": "PB14",
+      "mosi": "PB15",
+      "cs_candidate": "PB12",
+      "confidence": "SPI configuration only; device not yet identified",
+      "board_verified": false
+    },
     "rf1": null,
-    "rf2": null
+    "rf2": null,
+    "hf_receiver": {
+      "peripheral": "I2C1",
+      "base": "0x40005400",
+      "scl": "PC0 candidate",
+      "sda": "PC1 candidate",
+      "address_argument": "0x23",
+      "chip_candidate": "Si4732/Si47xx",
+      "confidence": "command tables and I2C helper",
+      "board_verified": false
+    }
   },
   "gpio_init_file": "gpio-init.json",
   "bk4819": {
