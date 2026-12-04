@@ -30,8 +30,9 @@ int bsp_target_boot(void){
  }
  return e;
 }
-void bsp_target_service(void){
- if(!boot.ready)return;
- if(bsp_watchdog_reload(&bsp_target_mmio)){boot.ready=0;return;}
+int bsp_target_service(void){
+ if(!boot.ready)return -1;
+ if(bsp_watchdog_reload(&bsp_target_mmio)){boot.ready=0;return -1;}
  bsp_uart6_drain(&boot.uart,&boot.app.log,128);
+ return 0;
 }

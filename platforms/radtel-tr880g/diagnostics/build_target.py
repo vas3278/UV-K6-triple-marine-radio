@@ -21,3 +21,13 @@ run("arm-none-eabi-gcc",*flags,"-nostartfiles","--specs=nosys.specs","-T",src.pa
 with (out/"size.log").open("w") as f:
     subprocess.run(["arm-none-eabi-size","-A",elf],check=True,stdout=f)
 (out/"NOT-FLASHABLE.txt").write_text("Inert reset vector. No actual hardware startup. No BIN or HEX.\n")
+
+candidate=out/"candidate-entry.o"
+run("arm-none-eabi-gcc",*flags,"-c",src/"target_candidate.S","-o",candidate)
+active=out/"RT880G-DIAG01-REVIEW-NOT-FLASHABLE.elf"
+run("arm-none-eabi-gcc",*flags,"-nostartfiles","--specs=nosys.specs","-T",src.parent/"link-check.ld","-Wl,-Map="+str(out/"candidate.map"),candidate,*objs,"-o",active)
+with (out/"candidate-disassembly.txt").open("w") as f:
+    subprocess.run(["arm-none-eabi-objdump","-d",active],check=True,stdout=f)
+with (out/"candidate-size.log").open("w") as f:
+    subprocess.run(["arm-none-eabi-size","-A",active],check=True,stdout=f)
+(out/"NOT-FLASHABLE.txt").write_text("Inert ELF and executable REVIEW candidate ELF. Do not program either. No BIN/HEX export. Early RF shutdown, exception handling, early UART, loader recovery and board verification pending.\n")

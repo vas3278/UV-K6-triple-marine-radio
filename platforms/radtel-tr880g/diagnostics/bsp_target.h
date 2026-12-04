@@ -4,5 +4,5 @@
 extern const bsp_mmio bsp_target_mmio;
 bsp_result bsp_target_prepare(bsp_identity *);
 int bsp_target_boot(void);
-void bsp_target_service(void);
+int bsp_target_service(void);
 #endif
