@@ -36,8 +36,24 @@
     "pa_enable": null,
     "rf_switch": null,
     "audio_mute": null,
-    "ptt": null,
-    "keyboard": null,
+    "ptt": {
+      "confidence": "candidate only",
+      "pin": "PA10",
+      "evidence": "0x080210D0 and 0x080233CE read mask 0x400 on GPIOA; exact role unresolved",
+      "board_verified": false
+    },
+    "keyboard": {
+      "confidence": "static candidate input scan",
+      "scan": "0x0801EF1C",
+      "inputs": [
+        "PC10",
+        "PC11",
+        "PC12",
+        "PD2"
+      ],
+      "board_verified": false,
+      "role": "four input groups packed into 16-bit mask; key mapping and scan caller unresolved"
+    },
     "tft": {
       "peripheral": "SPI3",
       "base": "0x40003C00",
@@ -47,12 +63,18 @@
       "dc": "PC13",
       "reset": null,
       "controller_candidate": "ST7789 family",
-      "width": 320,
-      "height": 240,
-      "geometry_confidence": "address window; orientation/offset unverified",
+      "width": 240,
+      "height": 320,
+      "geometry_confidence": "portrait UI policy; stock address axes swapped by MADCTL MV; panel offsets unverified",
       "confidence": "static DCS evidence",
       "board_verified": false,
-      "reset_candidate": "PC14"
+      "reset_candidate": "PC14",
+      "orientation": "portrait",
+      "stock_address_window": {
+        "x": 320,
+        "y": 240,
+        "madctl": "0xA8"
+      }
     },
     "gps": {
       "peripheral": "USART2",
