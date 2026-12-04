@@ -253,7 +253,8 @@
       "board_verified": false,
       "power_active_high": true,
       "rx_af": 7,
-      "tx_note": "prototype RX-only; physical TX path not established"
+      "tx_note": "Optional, not routed or unconfirmed. RX-only diagnostics; do not send commands without physical verification.",
+      "tx_required": false
     },
     "nor": {
       "peripheral_candidate": "SPI2",
@@ -456,9 +457,7 @@
     "fagci/rt880-fw": "1ad12daf838c6e57f9a829d47be1c066324e9fec"
   },
   "unresolved": [
-    "main power latch or mechanical power switch",
     "complete PA inhibit including BK4819 internal state and inherited bootloader state",
-    "GPS TX physical connection and silicon identity",
     "PA10 role",
     "PF8 mute polarity",
     "PC3 audio routing",
@@ -466,5 +465,14 @@
     "TFT orientation and CS mode",
     "board revision and calibration",
     "safe flash span and recovery"
+  ],
+  "power_policy": {
+    "main_power": "external/manual; no firmware power hold required by project",
+    "power_hold_required": false,
+    "board_circuit_verified": false
+  },
+  "optional_unknowns": [
+    "Main power circuit topology (no power hold required by project)",
+    "GPS TX physical connection and silicon identity (passive identification only until confirmed)"
   ]
 }

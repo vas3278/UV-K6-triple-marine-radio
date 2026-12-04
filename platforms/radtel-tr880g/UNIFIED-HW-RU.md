@@ -33,3 +33,6 @@ A: stock static evidence + agreement of both prototypes; B: prototype evidence; 
 | Unknown input | PA10 | pull-up | C |
 ADC keys: provisional SIDE2 1300..1999, SIDE1 2000..2849, ALARM 2850..3100. Original C++ ranges overlap at 2000 and 2850; nonoverlapping partition is our decision, not calibrated. Record raw idle/pressed values and learn before production use. ADC battery divider 300k/47k candidate; use raw counts until voltage calibration checked.
 No GPS TX in Rust backend, so identity queries may require physical access to module. UART cable is not native USB. Main power latch and full PA-safe startup remain unresolved; PC15/PB11 alone do not guarantee no TX. Never set allow_active_gpio on this basis. See hw-map.json unresolved list.
+
+## Project decision: main power and GNSS TX
+POWER HOLD is not required. Main power is treated as externally/manual controlled; circuit topology not physically verified. Do not configure a speculative latch GPIO. GPS TX is optional and unconfirmed; use passive RX and startup messages. Neither is a release blocker. Complete TX inhibit, board verification and recovery remain mandatory.

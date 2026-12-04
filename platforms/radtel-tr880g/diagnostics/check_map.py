@@ -18,7 +18,7 @@ def check(m):
         add(key,s[key]["pin"])
     for direction in ("inputs","outputs"):
         for i,p in enumerate(s["keyboard"][direction]):add(f"keyboard.{direction}[{i}]",p)
-    for name,fields in {"tft":("clock","mosi","cs","dc","reset"),"gps":("rx_pin","tx_pin","power_pin"),"nor":("clock","miso","mosi","cs"),"hf_receiver":("scl","sda")}.items():
+    for name,fields in {"tft":("clock","mosi","cs","dc","reset"),"gps":("rx_pin","power_pin"),"nor":("clock","miso","mosi","cs"),"hf_receiver":("scl","sda")}.items():
         for f in fields:add(f"{name}.{f}",s[name].get(f))
     if not s["tft"]["reset"]:add("tft.reset_candidate",s["tft"].get("reset_candidate"))
     for name,b in m["bk4819"]["buses"].items():
@@ -39,7 +39,7 @@ def check(m):
         if i>=16:break
         if int(v["mask"],16)!=1<<i or v["input"]!=k["inputs"][i%4] or v["output"]!=k["outputs"][i//4] or k["scan_mask_to_code"].get(v["mask"])!=v["code"]:
             errors.append(f"KEY MAP mismatch at index {i}: {v}")
-    blockers=[f"UNRESOLVED {name}" for name in ("power_latch","pa_enable","rf_switch","audio_mute") if not s[name]]
+    blockers=[f"UNRESOLVED {name}" for name in ("pa_enable","rf_switch","audio_mute") if not s[name]]
     blockers += [f"UNRESOLVED gps.{name}" for name in ("rx_pin","tx_pin","power_pin") if not s["gps"][name]]
     blockers += ["UNRESOLVED "+x for x in m.get("unresolved",[])]
     if not m["verified_on_board"]:blockers.append("NO BOARD VERIFICATION")
