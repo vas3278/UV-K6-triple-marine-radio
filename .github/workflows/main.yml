@@ -115,6 +115,12 @@ jobs:
           echo "62a63b981fe391a9cbad7ef51b17e49aeaa3e7b0d029b36ca1e9c3b2a9b78823  $f" | sha256sum -c -
           tar -xJf "$f" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/${f%.tar.xz}/bin" >> "$GITHUB_PATH"
+      - name: RT880G diagnostic host core tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/diag_core.c platforms/radtel-tr880g/diagnostics/test_core.c -o /tmp/rt880-diag-test
+          /tmp/rt880-diag-test
+          python3 -m py_compile platforms/radtel-tr880g/diagnostics/capture.py
+
       - name: RT880G candidate TFT geometry tests
         run: python3 platforms/radtel-tr880g/ui-layout.py
       - name: RT880G navigation and survival host tests
