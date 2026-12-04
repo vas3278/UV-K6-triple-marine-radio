@@ -33,6 +33,41 @@
 .Lskip\@:
 .endm
 
+/* GPIO readback is required before any independent UART request. */
+.macro expect addr, mask, value
+ ldr r0, =\addr
+ ldr r1,[r0]
+ ldr r2, =\mask
+ and r1,r1,r2
+ ldr r2, =\value
+ cmp r1,r2
+ bne.w .Lreject
+.endm
+.macro verify_low port,pins,fields,mode,drive
+ expect (\port+0x14),\pins,0
+ expect (\port+4),\pins,0
+ expect (\port+12),\fields,0
+ expect (\port+8),\fields,\drive
+ expect \port,\fields,\mode
+.endm
+/* UART only on exact known nominal 48 MHz PLL or undivided HICK8.
+ * Unknown inherited clocks are left alone. No RAM, stack, RX or DMA.
+ */
+.macro uart_mark byte
+ ldr r0, =0x40011400
+ movw r1,#8192
+.Lwait\@:
+ ldr r2,[r0]
+ tst r2,#0x80
+ bne .Lsend\@
+ subs r1,#1
+ bne .Lwait\@
+ b.w .Luart_done
+.Lsend\@:
+ movs r2,#\byte
+ str r2,[r0,#4]
+.endm
+
 .section .vectors,"a",%progbits
 .balign 512
 .word _stack_top
@@ -152,6 +187,9 @@ Fault_Handler:
  cpsid i
  /* Independent attempt, no stack or initialized RAM needed. */
  bl Early_Low
+ cmp r0,#0
+ bne .Lterminal
+ bl Early_Fault_UART
 .Lterminal:
  b .Lterminal
 .global Early_Low
@@ -193,27 +231,102 @@ Early_Low:
  low 0x40020000, 0x0010, 0x00000300, 0x00000100, 0x00000200
  dsb
  isb
- /* Lock-skipped or failed output requests must not pass startup. */
- ldr r0, =0x40020814
- ldr r1,[r0]
- ldr r2, =0x8030
- tst r1,r2
- bne .Lreject
- ldr r0, =0x40020414
- ldr r1,[r0]
- tst r1,#0x800
- bne .Lreject
- ldr r0, =0x40021414
- ldr r1,[r0]
- tst r1,#0x100
- bne .Lreject
- ldr r0, =0x40020014
- ldr r1,[r0]
- tst r1,#0x10
- bne .Lreject
+ verify_low 0x40020800,0x8030,0xc0000f00,0x40000500,0x80000a00
+ verify_low 0x40020400,0x800,0xc00000,0x400000,0x800000
+ verify_low 0x40021400,0x100,0x30000,0x10000,0x20000
+ verify_low 0x40020000,0x10,0x300,0x100,0x200
  movs r0,#0
  bx lr
 .Lreject:
  movs r0,#1
+ bx lr
+ .ltorg
+.global Early_Fault_UART
+.thumb_func
+Early_Fault_UART:
+ /* Exact identity and external-low checks are performed by caller.
+    Do not change clock profile on an exception. */
+ ldr r0, =0x40023800
+ ldr r1,[r0,#8]
+ ldr r2, =0xfcff
+ and r1,r1,r2
+ cmp r1,#0
+ beq .Lhick
+ ldr r2, =0x100a
+ cmp r1,r2
+ bne .Luart_done
+ ldr r1,[r0]
+ ldr r2, =0x03000003
+ and r1,r1,r2
+ cmp r1,r2
+ bne .Luart_done
+ ldr r1,[r0,#4]
+ ldr r2, =0x00477fcf
+ and r1,r1,r2
+ ldr r2, =0x31801
+ cmp r1,r2
+ bne .Luart_done
+ ldr r1,[r0,#0xa0]
+ and r1,r1,#0x5000
+ cmp r1,#0x1000
+ bne .Luart_done
+ movw r3,#417
+ b .Luart_config
+.Lhick:
+ ldr r1,[r0]
+ and r1,r1,#3
+ cmp r1,#3
+ bne .Luart_done
+ ldr r1,[r0,#0xa0]
+ tst r1,#0x4000
+ bne .Luart_done
+ ldr r1,[r0,#0xa4]
+ ldr r2, =0x70000
+ tst r1,r2
+ bne .Luart_done
+ movs r3,#69
+.Luart_config:
+ ldr r1,[r0,#0x34]
+ tst r1,#0x80
+ bne .Luart_done
+ ldr r0, =0x4002001c
+ ldr r1,[r0]
+ tst r1,#0x10000
+ beq .Ltx_ok
+ tst r1,#0x800
+ bne .Luart_done
+.Ltx_ok:
+ change 0x40023844,0,0x20
+ change 0x40023824,0,0x20
+ change 0x40023824,0x20,0
+ ldr r0, =0x40011400
+ movs r1,#0
+ str r1,[r0,#12]
+ str r1,[r0,#16]
+ str r1,[r0,#20]
+ str r3,[r0,#8]
+ movw r1,#0x2008
+ str r1,[r0,#12]
+ change 0x40020004,0x800,0
+ change 0x40020008,0xc00000,0x400000
+ change 0x4002000c,0xc00000,0
+ change 0x40020024,0xf000,0x8000
+ change 0x40020000,0xc00000,0x800000
+ dsb
+ uart_mark 68
+ uart_mark 73
+ uart_mark 65
+ uart_mark 71
+ uart_mark 48
+ uart_mark 49
+ uart_mark 32
+ uart_mark 70
+ uart_mark 65
+ uart_mark 85
+ uart_mark 76
+ uart_mark 84
+ uart_mark 13
+ uart_mark 10
+.Luart_done:
  bx lr
 .ltorg
