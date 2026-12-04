@@ -31,7 +31,7 @@ static void end(bsp_rf *r,const bus *b){level(r,b->cs,1);pause(r,3);level(r,b->s
 int bsp_rf_read(void *ctx,unsigned i,uint8_t reg,uint16_t *value){
  bsp_rf *r=ctx;if(!r||!r->ready||i>1||reg>127||!value||gates(r))return -1;
  const bus *b=&buses[i];begin(r,b);send(r,b,reg|0x80u,8);
- mode(r,b->data,0);level(r,b->sck,0);pause(r,3);
+ mode(r,b->data,0);pause(r,3); /* First data bit follows the address's last rising edge. */
  uint16_t v=0;
  for(unsigned j=0;j<16;j++){level(r,b->sck,1);pause(r,3);level(r,b->sck,0);pause(r,3);v=(uint16_t)((v<<1)|((rd(r,b->data.port+0x10)>>b->data.bit)&1u));}
  end(r,b);*value=v;return 0;

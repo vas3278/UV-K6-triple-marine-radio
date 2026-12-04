@@ -2,6 +2,7 @@
 #include "bsp_target.h"
 #include <stdio.h>
 static bsp_boot boot;
+static uint32_t beat,sequence;
 _Static_assert(sizeof(bsp_boot)<18000,"BSP state budget");
 static int cpu(void *c,bsp_identity *i){(void)c;return bsp_target_prepare(i);}
 static int low(void *c){
@@ -34,6 +35,10 @@ int bsp_target_boot(void){
   }
  }
  if(!e){
+  /* Polled SysTick, no interrupt or external clock dependency. */
+  bsp_target_mmio.write(0,0xe000e014u,4799999u);
+  bsp_target_mmio.write(0,0xe000e018u,0);
+  bsp_target_mmio.write(0,0xe000e010u,5);
   char buf[192];int n=snprintf(buf,sizeof buf,"{\"event\":\"target_identity\",\"pid\":%lu,\"series\":%lu,\"flash_kib\":%lu,\"core_hz_nominal\":%lu}",(unsigned long)boot.identity.pid,(unsigned long)boot.identity.series,(unsigned long)boot.identity.flash_kib,(unsigned long)boot.clock.core);
   if(n>0&&(size_t)n<sizeof buf)diag_log_push(&boot.app.log,buf,(size_t)n);
  }
@@ -42,6 +47,9 @@ int bsp_target_boot(void){
 int bsp_target_service(void){
  if(!boot.ready)return -1;
  if(bsp_watchdog_reload(&bsp_target_mmio)){boot.ready=0;return -1;}
+ if(bsp_target_mmio.read(0,0xe000e010u)&0x10000u){
+  if(++beat>=10){beat=0;char line[96];int n=snprintf(line,sizeof line,"{\"event\":\"heartbeat\",\"seq\":%lu}",(unsigned long)++sequence);if(n>0&&(size_t)n<sizeof line)diag_log_push(&boot.app.log,line,(size_t)n);}
+ }
  bsp_uart6_drain(&boot.uart,&boot.app.log,128);
  return 0;
 }
