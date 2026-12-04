@@ -123,6 +123,10 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/diag_events.c platforms/radtel-tr880g/diagnostics/test_events.c -o /tmp/rt880-diag-events
           /tmp/rt880-diag-events
           python3 platforms/radtel-tr880g/diagnostics/check_map.py
+          cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/diag_core.c platforms/radtel-tr880g/diagnostics/diag_stream.c platforms/radtel-tr880g/diagnostics/test_stream.c -o /tmp/rt880-diag-stream
+          /tmp/rt880-diag-stream
+          cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/diag_learn.c platforms/radtel-tr880g/diagnostics/test_learn.c -o /tmp/rt880-diag-learn
+          /tmp/rt880-diag-learn
 
       - name: RT880G candidate TFT geometry tests
         run: python3 platforms/radtel-tr880g/ui-layout.py
