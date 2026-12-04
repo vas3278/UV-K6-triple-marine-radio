@@ -63,21 +63,142 @@
       "board_verified": false,
       "scan_mask_to_code": {
         "1000": 10,
-        "2000": 13,
+        "2000": 11,
+        "4000": 12,
+        "8000": 13,
         "0001": 1,
-        "0010": 2,
-        "0100": 3,
         "0002": 4,
-        "0020": 5,
-        "0200": 6,
         "0004": 7,
-        "0040": 8,
-        "0400": 9,
         "0008": 14,
+        "0010": 2,
+        "0020": 5,
+        "0040": 8,
         "0080": 0,
+        "0100": 3,
+        "0200": 6,
+        "0400": 9,
         "0800": 15
       },
-      "note": "partial decoder; codes not physical labels; 0001 returns existing r0=1"
+      "note": "All 16 codes decoded from stock; names inferred by matching RT890 enum, physical labels not board verified. Special masks accepted by OEM, do not emulate until reason known.",
+      "keys": [
+        {
+          "mask": "0001",
+          "code": 1,
+          "key": "1",
+          "output": "PB10",
+          "input": "PC10"
+        },
+        {
+          "mask": "0002",
+          "code": 4,
+          "key": "4",
+          "output": "PB10",
+          "input": "PC11"
+        },
+        {
+          "mask": "0004",
+          "code": 7,
+          "key": "7",
+          "output": "PB10",
+          "input": "PC12"
+        },
+        {
+          "mask": "0008",
+          "code": 14,
+          "key": "STAR",
+          "output": "PB10",
+          "input": "PD2"
+        },
+        {
+          "mask": "0010",
+          "code": 2,
+          "key": "2",
+          "output": "PB2",
+          "input": "PC10"
+        },
+        {
+          "mask": "0020",
+          "code": 5,
+          "key": "5",
+          "output": "PB2",
+          "input": "PC11"
+        },
+        {
+          "mask": "0040",
+          "code": 8,
+          "key": "8",
+          "output": "PB2",
+          "input": "PC12"
+        },
+        {
+          "mask": "0080",
+          "code": 0,
+          "key": "0",
+          "output": "PB2",
+          "input": "PD2"
+        },
+        {
+          "mask": "0100",
+          "code": 3,
+          "key": "3",
+          "output": "PB1",
+          "input": "PC10"
+        },
+        {
+          "mask": "0200",
+          "code": 6,
+          "key": "6",
+          "output": "PB1",
+          "input": "PC11"
+        },
+        {
+          "mask": "0400",
+          "code": 9,
+          "key": "9",
+          "output": "PB1",
+          "input": "PC12"
+        },
+        {
+          "mask": "0800",
+          "code": 15,
+          "key": "HASH",
+          "output": "PB1",
+          "input": "PD2"
+        },
+        {
+          "mask": "1000",
+          "code": 10,
+          "key": "MENU",
+          "output": "PB0",
+          "input": "PC10"
+        },
+        {
+          "mask": "2000",
+          "code": 11,
+          "key": "UP",
+          "output": "PB0",
+          "input": "PC11"
+        },
+        {
+          "mask": "4000",
+          "code": 12,
+          "key": "DOWN",
+          "output": "PB0",
+          "input": "PC12"
+        },
+        {
+          "mask": "8000",
+          "code": 13,
+          "key": "EXIT",
+          "output": "PB0",
+          "input": "PD2"
+        }
+      ],
+      "special_masks": {
+        "1111": 14,
+        "8888": 15
+      },
+      "none_code": 255
     },
     "tft": {
       "peripheral": "SPI3",
