@@ -135,6 +135,8 @@ jobs:
           /tmp/rt880-diag-tft
           cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/bsp_guard.c platforms/radtel-tr880g/diagnostics/test_bsp_guard.c -o /tmp/rt880-bsp-guard
           /tmp/rt880-bsp-guard
+          cc -std=c11 -Wall -Wextra -Werror platforms/radtel-tr880g/diagnostics/bsp_mmio.c platforms/radtel-tr880g/diagnostics/test_bsp_mmio.c -o /tmp/rt880-bsp-mmio
+          /tmp/rt880-bsp-mmio
 
       - name: RT880G candidate TFT geometry tests
         run: python3 platforms/radtel-tr880g/ui-layout.py
@@ -144,6 +146,8 @@ jobs:
           /tmp/rt880-nav-test
       - name: Compile core and link inert Cortex-M4 integration harness
         run: python3 platforms/radtel-tr880g/build.py
+      - name: Cross-link diagnostic BSP (inert)
+        run: python3 platforms/radtel-tr880g/diagnostics/build_target.py
       - uses: actions/upload-artifact@v4
         with:
           name: RT880G-1.088-LINK-CHECK-NOT-FLASHABLE-${{ github.sha }}
