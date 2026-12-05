@@ -63,7 +63,7 @@ _Noreturn void tr_v3_run(void){
  bool save_failed=false;
  if(storage_ok){bool repaired=tr_v3_storage_recover(&storage,&gTriple);if(!repaired){runtime.notice=2;runtime.notice_since=0;}}
  else {runtime.notice=2;runtime.notice_since=0;}
- uint8_t saved[TR_SETTINGS_SNAPSHOT_SIZE],pending[TR_SETTINGS_SNAPSHOT_SIZE],current[TR_SETTINGS_SNAPSHOT_SIZE];uint32_t dirty_since=0;
+ uint8_t saved[TR_SETTINGS_SNAPSHOT_SIZE],pending[TR_SETTINGS_SNAPSHOT_SIZE],current[TR_SETTINGS_SNAPSHOT_SIZE];uint32_t dirty_since=0,snapshot_ms=0;
  tr_settings_snapshot(saved,&gTriple);memcpy(pending,saved,sizeof saved);
  tr_splash_split(gStatusLine,gFrameBuffer);for(unsigned p=0;p<8;p++)platform.display_page(0,p,p?gFrameBuffer[p-1]:gStatusLine);
  uint32_t splash_start=platform.clock_us(0);while((uint32_t)(platform.clock_us(0)-splash_start)<1500000u)platform.backlight(0,10);
@@ -86,15 +86,15 @@ _Noreturn void tr_v3_run(void){
    runtime.notice=ok?1:2;runtime.notice_since=ms;save_failed=!ok;
    if(ok){memcpy(saved,current,sizeof saved);memcpy(pending,current,sizeof pending);}
   }
-  if(!runtime.keys.station_control&&!runtime.keys.edit&&(editing_before||held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u))){
-   tr_settings_snapshot(current,&gTriple);
+  if(!runtime.keys.station_control&&!runtime.keys.edit&&(ms-snapshot_ms>=100u||editing_before||held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u))){
+   snapshot_ms=ms;tr_settings_snapshot(current,&gTriple);
    if(memcmp(current,pending,sizeof pending)){memcpy(pending,current,sizeof pending);dirty_since=ms;save_failed=false;}
   }
   /* Commit settings only with no PTT, in an idle RF window. No repeated
    * writes to unchanged payload and no erase/program during TX. */
-  if(storage_ok&&!save_failed&&!runtime.keys.station_control&&!runtime.keys.edit&&!runtime.keys.menu&&!runtime.keys.channel_open&&!runtime.keys.channel_list&&memcmp(saved,pending,sizeof saved)&&ms-dirty_since>=3000u&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
-   if(tr_v3_storage_save(&storage,&gTriple,false))memcpy(saved,pending,sizeof saved);
-   else{save_failed=true;runtime.notice=2;runtime.notice_since=ms;}
+  if(storage_ok&&!runtime.keys.station_control&&!runtime.keys.edit&&!runtime.keys.menu&&!runtime.keys.channel_open&&!runtime.keys.channel_list&&memcmp(saved,pending,sizeof saved)&&ms-dirty_since>=(save_failed?10000u:3000u)&&loop.raw==0&&loop.key==KNONE&&runtime.tx.phase==TX_RX&&!platform.tx.active(platform.tx.ctx)&&gTriple.tx_owner<0&&runtime.rx.phase==TR_IDLE){
+   if(tr_v3_storage_save(&storage,&gTriple,false)){memcpy(saved,pending,sizeof saved);save_failed=false;}
+   else{save_failed=true;dirty_since=ms;runtime.notice=2;runtime.notice_since=ms;}
   }
   bool tx=platform.tx.active(platform.tx.ctx);
   led_tick(ms);

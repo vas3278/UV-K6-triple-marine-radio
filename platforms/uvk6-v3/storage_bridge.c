@@ -71,7 +71,7 @@ bool tr_v3_storage_save(TrV3Storage *b,TrState *s,bool users){
   if(!program_span(b,a+64,rec,64))return false;
   tr_store_encode(rec,s,b->store.store_seq+1u);
   if(!program(b,a,rec,8))return false;
-  b->store.store_bank=bank;b->store.store_seq++;
+  b->store.store_bank=bank;b->store.store_seq++;b->store.settings_v4=true;
  }
  return true;
 }

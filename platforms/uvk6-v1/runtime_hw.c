@@ -266,7 +266,7 @@ _Noreturn void TRIPLE_Run(void){
  uint32_t splash_start=probe.clock_us(probe.ctx);while((uint32_t)(probe.clock_us(probe.ctx)-splash_start)<1500000u){}
  const TrTxIO tx_io={&gTriple,tx_start,tx_active,tx_stop};
  uint32_t battery_ms=0;unsigned battery_index=0;
- const TrRxIO io={mute,tune,sample,0,carrier};uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool light_manual=false;uint32_t light_since=0,light_manual_since=0;TrLcdDirty lcd={0};static uint8_t old_status[128],old_frame[7][128];uint8_t saved[TR_SETTINGS_SNAPSHOT_SIZE],pending[TR_SETTINGS_SNAPSHOT_SIZE],current[TR_SETTINGS_SNAPSHOT_SIZE];uint32_t dirty_since=0;tr_settings_snapshot(saved,&gTriple);memcpy(pending,saved,sizeof saved);
+ const TrRxIO io={mute,tune,sample,0,carrier};uint32_t last=probe.clock_us(probe.ctx),ms=0,rem=0,draw=0,keys=0;uint8_t raw=0;TrKey key=KNONE,candidate=KNONE;uint32_t key_since=0;bool light_manual=false;uint32_t light_since=0,light_manual_since=0;TrLcdDirty lcd={0};static uint8_t old_status[128],old_frame[7][128];uint8_t saved[TR_SETTINGS_SNAPSHOT_SIZE],pending[TR_SETTINGS_SNAPSHOT_SIZE],current[TR_SETTINGS_SNAPSHOT_SIZE];uint32_t dirty_since=0,snapshot_ms=0;tr_settings_snapshot(saved,&gTriple);memcpy(pending,saved,sizeof saved);
  for(;;){uint32_t us=probe.clock_us(probe.ctx);uint32_t delta=us-last;last=us;ms+=delta/1000;rem+=delta%1000;ms+=rem/1000;rem%=1000;
  if(us-keys>=5000u){keys=us;TrKey k=keymap(KEYBOARD_PollTriple(&raw));if(k!=candidate){candidate=k;key_since=ms;}else if(ms-key_since>=20u)key=candidate;}
  uint32_t t=probe.clock_us(probe.ctx);
@@ -276,8 +276,8 @@ _Noreturn void TRIPLE_Run(void){
  if(ev==EV_SAVE){mute(0,true);tx_stop(0);tr_ptt_init(&runtime.ptt);tr_ptt_input_init(&runtime.input);runtime.key_release_required=true;tr_user_sort(&gTriple);tr_sched_init(&runtime.rx);memset(runtime.q,0,sizeof runtime.q);tr_settings_snapshot(current,&gTriple);runtime.notice=(user_save()&&(!memcmp(saved,current,sizeof saved)||store_save()))?1:2;runtime.notice_since=ms;}
  /* Persistent fields change through key actions (including release/repeat),
   * or selected VRS during diagnostic TX. No serialization in idle polling. */
- if(!runtime.keys.station_control&&!runtime.keys.edit&&(editing_before||held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u))){
-  tr_settings_snapshot(current,&gTriple);
+ if(!runtime.keys.station_control&&!runtime.keys.edit&&(ms-snapshot_ms>=100u||editing_before||held_before!=runtime.keys.held||fired_before!=runtime.keys.fired||repeat_before!=runtime.keys.repeat||ev!=EV_NONE||gTriple.selected!=(pending[8]&3u))){
+  snapshot_ms=ms;tr_settings_snapshot(current,&gTriple);
   if(memcmp(current,pending,sizeof pending)){memcpy(pending,current,sizeof pending);dirty_since=ms;}
   if(ev==EV_SAVE && runtime.notice==1)memcpy(saved,current,sizeof saved);
  }
