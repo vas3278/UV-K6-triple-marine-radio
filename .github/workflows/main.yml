@@ -1,7 +1,5 @@
 name: Triple Marine — V1/V2, V3, RT-880G
 on:
-  push:
-    branches: ['feature/multiplatform-uvk6-v3']
   workflow_dispatch:
 permissions:
   contents: read
