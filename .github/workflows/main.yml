@@ -1,7 +1,5 @@
 name: Triple Marine — V1/V2 and V3
 on:
-  push:
-    branches: [main, 'feature/multiplatform-uvk6-v3', 'test/uart-exp084-dma']
   workflow_dispatch:
 permissions:
   contents: read
