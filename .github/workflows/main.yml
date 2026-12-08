@@ -1,9 +1,5 @@
 name: Triple EXP037 repeater
 on:
-  push:
-    branches: [main, 'test/**']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
