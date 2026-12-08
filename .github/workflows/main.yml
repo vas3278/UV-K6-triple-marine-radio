@@ -1,9 +1,5 @@
 name: Triple EXP041 parallel SYL
 on:
-  push:
-    branches: [main, 'test/**']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
