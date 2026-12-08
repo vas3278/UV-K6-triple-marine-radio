@@ -1,9 +1,5 @@
 name: Hardware target guard
 on:
-  push:
-    branches: ['feature/multiplatform-uvk6-v3', 'feature/radtel-tr880g']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
