@@ -1,9 +1,5 @@
 name: Triple EXP040 RX and persistence
 on:
-  push:
-    branches: [main, 'test/**']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
