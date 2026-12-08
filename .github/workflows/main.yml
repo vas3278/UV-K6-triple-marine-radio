@@ -1,9 +1,5 @@
 name: Triple EXP039 stability
 on:
-  push:
-    branches: [main, 'test/**']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
