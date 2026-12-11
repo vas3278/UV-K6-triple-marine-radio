@@ -114,6 +114,7 @@ def main():
         assert frames[1][2]!=frames[2][2], "Menu did not open"
     sha=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
     dirty=bool(subprocess.check_output(["git","status","--porcelain","--untracked-files=no"],cwd=ROOT,text=True).strip())
+    (a.output/"capture-source.json").write_text(json.dumps({"sha":sha,"dirty":dirty},indent=2),encoding="utf-8")
     intro=(HERE/"chapters/01-introduction.md").read_text(encoding="utf-8")
     manual=(ROOT/"platforms/uvk6-v3/USER-MANUAL-RU.md").read_text(encoding="utf-8")
     (a.output/"frames.json").write_text(json.dumps([{"id":n,"caption":t,"sha256":hashlib.sha256(d).hexdigest()} for n,t,d in frames],ensure_ascii=False,indent=2),encoding="utf-8")

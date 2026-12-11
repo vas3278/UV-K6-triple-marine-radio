@@ -7,3 +7,13 @@
 Этап 3: `python3 -m pip install -r manual-generator/uvk6-v3/requirements.txt` перед запуском. Добавлены Markdown-вёрстка, manifest SHA256 кадров, сценарии редактора, синтетического RX, таймера и виртуального TX. Физического передатчика в модели нет. Сценарии пока не выполнены. Независимый ручной workflow `V3 manual` собирает HTML и кадры, запускается дважды и сравнивает manifest. PDF пока через печать.
 
 Этап 4: глава 02 сразу после введения. `overview.py` строит выноски по координатам display.c; отдельные демонстрационные состояния рендерятся tr_display, не выдаются за результаты сценариев. Подробный экран пока без отдельных нумерованных выносок. Запуск не подтверждён.
+
+## Сборка руководства из готовых кадров
+Распакуйте архив TMRadio-V3-manual в каталог frames. Из корня репозитория:
+```sh
+python3 -m pip install -r manual-generator/uvk6-v3/requirements.txt
+python3 manual-generator/uvk6-v3/build_manual.py --frames frames --output release
+# PDF: дополнительно WeasyPrint==65.1 и системные Pango/DejaVu
+python3 manual-generator/uvk6-v3/build_manual.py --frames frames --output release --pdf
+```
+HTML автономный: SVG встроены, изображения распределены по тематическим разделам, есть оглавление. PDF A4. Старые архивы без capture-source.json помечаются как не содержащие SHA кадров. CI ручной, публикует отдельный архив release. Новый этап ещё не проверен запуском.
