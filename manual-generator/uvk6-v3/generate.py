@@ -29,7 +29,7 @@ def main():
     a.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         lib=pathlib.Path(tmp)/"radio.so"
-        subprocess.run([a.cc,"-std=c11","-shared","-fPIC","-O2","-I",str(ROOT),str(ROOT/"emulator/bridge.c"),*[str(ROOT/"triple"/(s+".c")) for s in SOURCES],"-lm","-o",str(lib)],check=True)
+        subprocess.run([a.cc,"-std=c11","-shared","-fPIC","-O2","-I",str(ROOT),str(HERE/"bridge.c"),*[str(ROOT/"triple"/(s+".c")) for s in SOURCES],"-lm","-o",str(lib)],check=True)
         r=C.CDLL(str(lib))
         r.sim_frame.restype=C.POINTER(C.c_uint8)
         r.sim_tick.argtypes=[C.c_int,C.c_uint,C.c_int]
@@ -44,10 +44,40 @@ def main():
             path=a.output/(name+".svg")
             path.write_text(svg(data),encoding="utf-8")
             frames.append((name,title,data))
-        r.sim_init();tick(ms=1000);capture("home","Основной экран")
+        r.manual_init();tick(ms=1000);capture("home","Основной экран")
         press(11);capture("select","Выбор следующей ВРС")
         press(12,750);capture("menu","Главное меню: длительное M")
-        press(11);capture("menu-next","Следующий пункт меню")
+        assert r.manual_menu()==9
+        for name,title,expected in [("power","POWER",7),("sql","SQL",1),("mic","MIC",12),("display","DISP",13),("led","LED",11),("eng","ENG",14)]:
+            press(11)
+            assert r.manual_menu()==expected, name
+            capture(name,title)
+        press(12)
+        for i,(name,title,expected) in enumerate([("type","TYPE",2),("step","STEP",3),("auto","AUTO",4),("syl","SYL",5),("tot","TOT",6),("cal","CAL",8)]):
+            if i: press(11)
+            assert r.manual_menu()==expected, name
+            capture(name,title)
+            if expected in (4,5,8):
+                press(12)
+                for j in range(1,21 if expected==8 else 6):
+                    assert r.manual_submenu()==j, (name,j)
+                    capture(f"{name}-{j:02}",f"{title}: пункт {j}")
+                    if j<(20 if expected==8 else 5): press(11)
+                press(13)
+        press(13);assert r.manual_menu()==14
+        press(11);assert r.manual_menu()==10
+        capture("tm","TM — телеметрия")
+        press(12);capture("tm-mode","TM MODE")
+        press(11);capture("tm-uart","TM UART")
+        r.manual_init();tick(ms=1000)
+        press(14);capture("off","Отключение контроля выбранной ВРС")
+        press(14,750);capture("all-on","Включение всех ВРС")
+        press(15,750);capture("locked","Блокировка клавиатуры")
+        press(15,750);press(12);capture("station","Управление выбранной ВРС")
+        press(13);press(5,750);capture("frequency","Прямой ввод частоты")
+        for k in (1,5,6,8,0,0): press(k)
+        capture("frequency-digits","Ввод 156800")
+        press(12);capture("frequency-confirm","Подтверждение частоты")
         assert frames[0][2]!=frames[1][2], "Selection did not change LCD"
         assert frames[1][2]!=frames[2][2], "Menu did not open"
     sha=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
