@@ -2,7 +2,7 @@ import argparse, csv, struct, time, zlib
 import serial
 p=argparse.ArgumentParser()
 p.add_argument("port")
-p.add_argument("--baud",type=int,default=115200,choices=[9600,19200,38400,57600,115200,230400])
+p.add_argument("--baud",type=int,default=115200,choices=[9600,19200,38400,57600,115200,230400,460800])
 p.add_argument("--output",default=time.strftime("tdr4_%Y%m%d_%H%M%S.csv"))
 a=p.parse_args()
 names="magic seq ms hz rssi_voice noise_glitch_phase_slot sql_flags diag_seq window_count diag_ms missed late trace_seq trace_flags r n g v a c d bg_r bg_n bg_k acc af_packed af_sum af_count af_epoch".split()
