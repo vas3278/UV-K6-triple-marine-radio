@@ -25,7 +25,7 @@ def build_overview(r, output):
     import ctypes as C
     r.manual_overview.argtypes=[C.c_uint]
     r.manual_overview.restype=C.POINTER(C.c_uint8)
-    data=[bytes(r.manual_overview(i)[:1024]) for i in range(8)]
+    data=[bytes(r.manual_overview(i)[:1024]) for i in range(10)]
     diagrams=[
       ("overview",(0,0,128,64),[(1,8,4,"top",0),(2,35,4,"top",0),(3,68,4,"top",0),(4,95,4,"top",0),(5,120,4,"top",0),(6,2,34,"bottom",0)]),
       ("row-detail",(0,26,128,18),[(7,4,30,"top",0),(8,21,34,"top",0),(9,45,34,"bottom",0),(10,120,30,"top",0),(11,108,39,"bottom",0),(12,91,39,"bottom",-12)]),
@@ -33,5 +33,5 @@ def build_overview(r, output):
     for name,crop,points in diagrams:
         (output/(name+".svg")).write_text(annotated(data[0],crop,points),encoding="utf-8")
     from generate import svg
-    for i,name in enumerate(("overview-idle","overview-rx","overview-tx","overview-off","overview-code","overview-single","overview-duplex","overview-age-minutes")):
+    for i,name in enumerate(("overview-idle","overview-rx","overview-tx","overview-off","overview-code","overview-single","overview-duplex","overview-age-minutes","overview-direct","overview-direct-input")):
         (output/(name+".svg")).write_text(svg(data[i]),encoding="utf-8")
