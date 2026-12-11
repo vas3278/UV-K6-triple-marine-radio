@@ -9,6 +9,7 @@ import tempfile
 import json
 import hashlib
 import markdown
+from overview import build_overview
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -45,6 +46,7 @@ def main():
             path=a.output/(name+".svg")
             path.write_text(svg(data),encoding="utf-8")
             frames.append((name,title,data))
+        build_overview(r,a.output)
         r.manual_init();tick(ms=1000);capture("home","Основной экран")
         press(11);capture("select","Выбор следующей ВРС")
         press(12,750);capture("menu","Главное меню: длительное M")
@@ -115,8 +117,9 @@ def main():
     intro=(HERE/"chapters/01-introduction.md").read_text(encoding="utf-8")
     manual=(ROOT/"platforms/uvk6-v3/USER-MANUAL-RU.md").read_text(encoding="utf-8")
     (a.output/"frames.json").write_text(json.dumps([{"id":n,"caption":t,"sha256":hashlib.sha256(d).hexdigest()} for n,t,d in frames],ensure_ascii=False,indent=2),encoding="utf-8")
+    overview=(HERE/"chapters/02-display.md").read_text(encoding="utf-8")
     figures="".join(f'<figure><img src="{name}.svg" alt="{html.escape(title)}"><figcaption>{html.escape(title)}</figcaption></figure>' for name,title,_ in frames)
-    page='<!doctype html><html lang="ru"><meta charset="utf-8"><title>TMRadio V3 1.089</title><style>body{font:16px system-ui;max-width:900px;margin:40px auto;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px;text-align:left}h2{border-bottom:1px solid #bbb}pre{white-space:pre-wrap}figure{break-inside:avoid}img{width:384px;max-width:100%;image-rendering:pixelated}@media print{body{margin:0}}</style><h1>TMRadio V3 — 1.089</h1><p>Исходники: '+sha+(' (изменённое рабочее дерево)' if dirty else '')+'</p><p>Предварительное руководство. Кадры общего ядра в программной модели; не аппаратные снимки V3.</p>'+render_text(intro)+figures+render_text(manual)+'</html>'
+    page='<!doctype html><html lang="ru"><meta charset="utf-8"><title>TMRadio V3 1.089</title><style>body{font:16px system-ui;max-width:900px;margin:40px auto;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px;text-align:left}h2{border-bottom:1px solid #bbb}pre{white-space:pre-wrap}figure{break-inside:avoid}img{width:384px;max-width:100%;image-rendering:pixelated}@media print{body{margin:0}}</style><h1>TMRadio V3 — 1.089</h1><p>Исходники: '+sha+(' (изменённое рабочее дерево)' if dirty else '')+'</p><p>Предварительное руководство. Кадры общего ядра в программной модели; не аппаратные снимки V3.</p>'+render_text(intro)+render_text(overview)+figures+render_text(manual)+'</html>'
     (a.output/"index.html").write_text(page,encoding="utf-8")
     print(a.output/"index.html")
 
