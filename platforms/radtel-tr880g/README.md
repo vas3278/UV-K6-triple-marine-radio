@@ -1,0 +1,33 @@
+# RADTEL RT-880G (historical target ID radtel-tr880g)
+Community reverse engineering identifies AT32F423RCT7-7, Cortex-M4F,
+256 KiB flash and 48 KiB SRAM. Confirm on the actual G board before linking
+an application. The port build uses Cortex-M4 soft-float ABI until clock/FPU
+startup is implemented. Both BK4819 paths require independent verification.
+
+## Build
+Run `python3 platforms/radtel-tr880g/build.py` with the same pinned ARM GCC
+14.2 toolchain as UV-K6. CI compiles and relocatably links the production
+sources from triple/core.mk; reports ELF attributes, size and unresolved
+symbols. This is a port object, not executable firmware. The root Makefile
+guard stays enabled to prevent use of the DP32G030 linker and packer.
+
+## Hardware integration gate
+- Confirm MCU marking, bootloader application origin, vector table and image
+  packaging using an original RT-880G firmware and flasher.
+- Map power latch, GPIO, clocks, LCD, keys/PTT and both BK4819 buses.
+- Map RF routing, PA enable, audio routing, ADC and calibration.
+- Map external NOR and protect existing channel/calibration sectors.
+- Implement TrPlatformIO callbacks, startup and linker script.
+- Validate on hardware; only then emit firmware BIN and switch CI to full build.
+
+## References
+- https://github.com/rampa069/RT880-misc (CPU.md, Protocol.md; community findings)
+- https://github.com/rampa069/RT880-flasher
+- https://github.com/ArteryTek/AT32F423_Firmware_Library
+- https://github.com/OEFW-community/RT-890-custom-firmware (related model only)
+
+## 1.087 link-only milestone
+Original RT880G-V1_12.HEX starts at 0x08002800; initial vector words are 0x20009298 and 0x08002AC1. Source: https://github.com/rampa069/RT880-flasher/blob/main/HEX/RT880G-V1_12.HEX . The flasher maps addresses relative to 0x08002800. The 246 KiB update span is not a proven safe application allocation. Link-check assumes this span and 48 KiB SRAM with 4 KiB reserved stack; reset traps deliberately and no hardware is initialized. No BIN or HEX is produced. Do not flash. Next: verify G board, reserved flash, vendor startup, power latch and RF-safe GPIO. Existing Makefile flash guard remains.
+
+## 1.088 navigation milestone
+Decoded GPS/AIS input API only: 48 target records, automatic 970/972/974 emergency target capture, manual AIS selection, local MOB point, distance/bearing, relative COG arrow only at >=1 knot, closing speed, sorted fresh targets. No AIS demodulator or GPS UART driver yet. SURVIVAL receive-only policy requests GPS without valid fix and blanks display after 15 s inactivity; RF transmission remains prohibited in this module. Timings, target capacity and thresholds are initial engineering defaults, not certified parameters. Next: native TFT layout with fixed PTT-aligned VRS, decoded input adapters, dual RF arbitration, HF receive plans, persistence and hardware tests. AM TX, DSC/AIS TX and HF TX remain research-only, not enabled.
